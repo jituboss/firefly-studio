@@ -10,6 +10,31 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-02
+
+**Routine dependency updates.** Upgrading from 0.15.4 needs no action.
+
+### Changed
+
+- **The image now runs Node.js 24.22.3** (from 24.22.2), the next patch on the
+  pinned base image.
+- Dependabot updates to the app's runtime dependencies: `@sentry/nextjs`
+  11.19.0, TanStack Query 5.108.4 and Virtual 3.14.28, ioredis 6.1.0,
+  lucide-react 1.81.0, nodemailer 10.6.1, Recharts 3.11.1 and tailwind-merge
+  3.7.1.
+- Build and test tooling: Tailwind CSS 4.3.5, Vitest 5.1.2,
+  `@vitejs/plugin-react` 6.3.0, Playwright 1.65.1, Prettier 3.10.1, PostCSS
+  8.5.33 and axe-core 4.14.1. None of it ships in the image.
+
+### Security
+
+- Six advisories published since 0.15.3 are recorded as not applicable, with the
+  reasoning in `pnpm-workspace.yaml`: cross-spawn (GHSA-ghv9-86vm-4v8m), minimatch
+  (GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-c859-jr93-m5j4), glob
+  (GHSA-qxr8-q827-836c) and terser (GHSA-6jpm-p5cq-9q44). Each is reached only
+  through lint-time or build-time tooling, on input from the project's own
+  config, and none of them runs in the image.
+
 ## [0.15.4] - 2026-11-09
 
 **Routine dependency updates.** Upgrading from 0.15.3 needs no action.

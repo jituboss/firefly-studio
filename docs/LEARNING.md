@@ -650,6 +650,21 @@ cost someone else a day.
   releases, so the failure on #31 was the same audit that would have failed on
   main. Run the gate on main before blaming the bump.
 
+## 7h. Lessons from 0.15.5 — a Dependabot batch
+
+- **Two Dependabot PRs that both bump npm packages always conflict on
+  `pnpm-lock.yaml`.** Merge them on one branch, take either lockfile
+  (`git checkout --ours`), then `pnpm install --lockfile-only` against the merged
+  `package.json`. Do not hand-edit the conflict markers.
+- **Before blaming a bump for a red audit, run it on main.** A worktree of main
+  with `pnpm audit --audit-level moderate` gives the baseline; diff the GHSA list
+  (the table padding differs, so compare the ids). All six advisories in 0.15.5
+  were already on main.
+- **To justify an `ignoreGhsas` entry, list `.next/standalone/node_modules`
+  after a build.** It shows whether the package ships. `pnpm audit --json` gives
+  each advisory's paths, and the root of each path says whether the way in is
+  eslint, Sentry's bundler plugin or something that runs.
+
 ## 8. Testing approach — what exists and what deliberately doesn't
 
 - **722 Vitest unit tests** in 46 files, over pure `lib/` modules plus four server modules. Run `pnpm test`, or

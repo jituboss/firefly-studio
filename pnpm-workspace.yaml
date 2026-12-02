@@ -67,9 +67,33 @@ overrides:
 # The fixes are a major ahead of what those parents declare (glob 13, minimatch
 # 3/5/10), so an override would break the rule above. Both advisories appeared
 # after 0.15.1 (early November 2026). Revisit when Sentry and eslint move.
+#
+# December 2026 batch, all present on main before the 0.15.5 dependency bumps and
+# unchanged by them. Same reasoning as the glob/minimatch entries above: each
+# reaches us through lint-time or build-time tooling, never a runtime path.
+#   GHSA-ghv9-86vm-4v8m (cross-spawn, Windows batch-file command injection) via
+#     eslint. Lint-time only, and it needs a Windows host spawning a .bat with
+#     attacker-shaped arguments. CI and the image are Linux.
+#   GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-c859-jr93-m5j4 (minimatch:
+#     quadratic compile on long wildcards, a pattern cache that retains large
+#     expansions, escape() output mismatch) and GHSA-qxr8-q827-836c (glob: `ignore`
+#     patterns lack braceExpandMax) via @sentry/bundler-plugins and
+#     eslint-config-next. Patterns come from our own config. Not in the standalone
+#     output (checked by listing .next/standalone/node_modules after a build).
+#   GHSA-6jpm-p5cq-9q44 (terser <5.51.3: an input sourcemap's sourcesContent leaks
+#     the original source) via webpack's minimizer plugin and vite. Terser does
+#     appear in the standalone tree as a transitive of webpack, but nothing at
+#     runtime minifies; at build time the maps are our own and the source is open.
+# Revisit when Sentry, eslint and vite release against the patched lines.
 auditConfig:
   ignoreGhsas:
     - GHSA-67mh-4wv8-2f99
     - GHSA-w5hq-g745-h8pq
     - GHSA-3g3m-2fjr-6pw4
     - GHSA-g3hv-75wg-m249
+    - GHSA-ghv9-86vm-4v8m
+    - GHSA-cf2h-pxjq-68xw
+    - GHSA-hqmv-qgp3-jx75
+    - GHSA-c859-jr93-m5j4
+    - GHSA-qxr8-q827-836c
+    - GHSA-6jpm-p5cq-9q44
