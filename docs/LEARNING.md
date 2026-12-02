@@ -701,6 +701,28 @@ cost someone else a day.
   boot. Decoding the strings took ten seconds and saved shipping dead code.
 - **A public endpoint answers ok or not ok.** Reasons go to the log.
 
+## 7k. Lessons from bumping Firefly to 6.7.15
+
+- **Firefly refuses its own public `APP_KEY` from 6.7.12.** The dev compose set
+  the example value and the container crash-looped with "APP_KEY is empty or
+  still the public example value". Read the container log before assuming a
+  patch bump is a no-op.
+- **Changing `APP_KEY` on a live instance revokes every token.** The OAuth keypair
+  is stored encrypted under it; unreadable, Firefly writes a new pair and the
+  old Personal Access Tokens fail their signature check. Same symptom as §7f's
+  6.6 jump, different cause. Production keeps its key, so only the dev instance
+  pays.
+- **`pg_dump -Fc` the ledger before recreating a Firefly container.** It was 926 KB
+  for 4,361 transactions and it is the only way back.
+- **`flex-1` inside `flex-wrap` never wraps.** Its basis is zero, so the item
+  shrinks to its longest word instead of dropping to its own line. Give it
+  `basis-full` below the breakpoint and `sm:flex-1 sm:basis-0` above. Prove it with
+  the compiled stylesheet and a before/after render at 390 and 1280, not by
+  reading classes.
+- **A Playwright bump needs `npx playwright install`.** The scripts
+  (`check:a11y`, `check:responsive`) look for the browser build matching the
+  installed version, and 1.65.1 wants one that is not cached.
+
 ## 8. Testing approach — what exists and what deliberately doesn't
 
 - **722 Vitest unit tests** in 46 files, over pure `lib/` modules plus four server modules. Run `pnpm test`, or

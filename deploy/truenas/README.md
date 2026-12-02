@@ -29,7 +29,7 @@ SQL is inlined as a `configs:` entry rather than being a second file to place.
 | Service    | Image                            | Published | Notes                                 |
 | ---------- | -------------------------------- | --------- | ------------------------------------- |
 | `app`      | `jituboss/firefly-studio:latest` | 3000      | Firefly Studio itself                 |
-| `firefly`  | `fireflyiii/core:version-6.7.9`  | 8080      | the ledger it is a client for         |
+| `firefly`  | `fireflyiii/core:version-6.7.15` | 8080      | the ledger it is a client for         |
 | `postgres` | `postgres:16-alpine`             | —         | both applications, separate databases |
 | `redis`    | `redis:7-alpine`                 | —         | the Firefly response cache            |
 
@@ -241,10 +241,24 @@ the same work with none of the exposure:
 cd /path/to/the/stack && docker compose pull app && docker compose up -d app && docker image prune -f
 ```
 
+### Upgrading Firefly III within 6.7
+
+Changing the pin from one 6.7.x to another is a normal image swap, with one
+rule: **leave `APP_KEY` exactly as it is.** Firefly encrypts its OAuth keypair
+with it, so a different key cannot read the stored pair, generates a new one,
+and every Personal Access Token signed by the old pair stops working.
+
+Since 6.7.12 Firefly also refuses to start when `APP_KEY` is empty or is the
+public example from its own `.env.example` (`SomeRandomStringOf32CharsExactly`).
+A stack built from this file already has its own key and is unaffected. If you
+copied the example key from somewhere else, you will have to change it, and
+then re-create your tokens (Options → Profile → OAuth, then Settings →
+Connection in Firefly Studio).
+
 ### Upgrading Firefly III from 6.5 to 6.6 or later
 
 `fireflyiii/core` is pinned and moves only when you change the pin. The jump
-from 6.5.x to 6.7.9 (needed for PHP 8.5.12 and the October 2026 PHP RCE fixes)
+from 6.5.x to 6.7.9 or later (needed for PHP 8.5.12 and the October 2026 PHP RCE fixes)
 crosses a Firefly migration that **drops and recreates every OAuth table**:
 
 - **Every Personal Access Token is revoked.** Each Firefly Studio connection

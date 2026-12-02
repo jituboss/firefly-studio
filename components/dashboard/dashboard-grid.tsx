@@ -129,7 +129,12 @@ export function DashboardGrid({
     <div className="min-w-0 space-y-4">
       {editing ? (
         <div className="bg-muted/60 border-border flex flex-wrap items-center gap-2 rounded-lg border p-3">
-          <p className="min-w-0 flex-1 text-sm">
+          {/*
+           * Full width until `sm`. As a bare `flex-1` its basis is zero, so a
+           * `flex-wrap` row never wraps it: the preset select and the buttons
+           * claimed the line and the sentence shrank to one word per line.
+           */}
+          <p className="min-w-0 basis-full text-sm sm:flex-1 sm:basis-0">
             <span className="font-medium">Customizing.</span>{' '}
             <span className="text-muted-foreground">
               Drag a widget or use its arrows to reorder. Changes save when you press Done.
@@ -137,7 +142,7 @@ export function DashboardGrid({
           </p>
           <Select
             aria-label="Start from a preset"
-            containerClassName="w-auto"
+            containerClassName="w-full sm:w-auto"
             className="h-8 text-xs"
             value=""
             onChange={(event) => {
@@ -159,19 +164,21 @@ export function DashboardGrid({
               </option>
             ))}
           </Select>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => update({ ...DEFAULT_LAYOUT }, 'Default layout restored.')}
-          >
-            Reset
-          </Button>
-          <Button variant="ghost" size="sm" onClick={cancel} disabled={saving}>
-            Cancel
-          </Button>
-          <Button size="sm" onClick={save} disabled={saving}>
-            {saving ? 'Saving…' : 'Done'}
-          </Button>
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => update({ ...DEFAULT_LAYOUT }, 'Default layout restored.')}
+            >
+              Reset
+            </Button>
+            <Button variant="ghost" size="sm" onClick={cancel} disabled={saving}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={save} disabled={saving}>
+              {saving ? 'Saving…' : 'Done'}
+            </Button>
+          </div>
         </div>
       ) : null}
 

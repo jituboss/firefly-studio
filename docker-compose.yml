@@ -139,13 +139,17 @@ services:
   # -------------------------------------------------------------------------
   firefly:
     profiles: ['firefly']
-    image: fireflyiii/core:version-6.7.9
+    image: fireflyiii/core:version-6.7.15
     restart: unless-stopped
     ports:
       - '8080:8080'
     environment:
       APP_ENV: local
-      APP_KEY: SomeRandomStringOf32CharsExactly
+      # Firefly III 6.7.12+ refuses to start on the public example key from its own
+      # .env.example (SomeRandomStringOf32CharsExactly), which this file used to
+      # set. This is a local dev instance, so a fixed key is fine; it is still
+      # public, so anything real overrides it: FIREFLY_APP_KEY, exactly 32 chars.
+      APP_KEY: ${FIREFLY_APP_KEY:-StudioDevInstanceOnlyNotSecret32}
       SITE_OWNER: dev@localhost
       # Firefly shares the one Postgres server with the app, in a database of
       # its own owned by a role of its own, so neither can read the other's

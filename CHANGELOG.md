@@ -10,6 +10,31 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.15.7] - 2026-12-02
+
+**The bundled Firefly III moves to 6.7.15, and the dashboard's customise bar
+fits a phone.** Upgrading from 0.15.6 needs no action for the app itself.
+
+### Changed
+
+- **Firefly III 6.7.9 to 6.7.15** in `docker-compose.yml` and the TrueNAS stack
+  files. 6.7.12 carries several security fixes and moves the container to PHP
+  8.6; 6.7.13 to 6.7.15 are bug fixes. Existing ledgers migrate on start.
+- **The dev compose stack uses its own `APP_KEY`** (`FIREFLY_APP_KEY` overrides
+  it). Firefly 6.7.12+ refuses to start on the public example key the file used
+  to set. On an existing dev ledger the changed key means Firefly cannot read
+  its stored OAuth keypair and issues a new one, so the dev instance's Personal
+  Access Tokens must be created again. Production stacks keep their own key and
+  are not affected; the TrueNAS README now says to leave `APP_KEY` alone.
+
+### Fixed
+
+- **The dashboard's "Customizing" bar was a column of one word per line on a
+  phone.** Its text could never wrap onto its own line next to the preset
+  picker and buttons. On a phone the sentence now has its own line, the preset
+  picker a full-width row, and Reset, Cancel and Done sit beneath it. Wider
+  screens are unchanged.
+
 ## [0.15.6] - 2026-12-02
 
 **Fixes the day totals on the Transactions list, and closes five security
