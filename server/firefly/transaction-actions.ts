@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fireflyWrite, FireflyRequestError } from './api';
 import { getTransaction } from './queries';
-import type { Transaction, TransactionSplit } from './types';
+import type { Transaction } from './types';
 import {
   buildConversionPayload,
   conversionApplied,
@@ -362,29 +362,6 @@ export async function setReconciledAction(formData: FormData): Promise<void> {
 export async function duplicateTransactionAction(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   redirect(`/transactions/new?from=${encodeURIComponent(id)}`);
-}
-
-/** Shape a fetched transaction into the form's split inputs. */
-export async function splitsToInputs(splits: TransactionSplit[]): Promise<SplitInput[]> {
-  return splits.map((split) => ({
-    transaction_journal_id: split.transaction_journal_id,
-    description: split.description,
-    amount: split.amount,
-    source_name: split.source_name ?? '',
-    source_id: split.source_id ?? '',
-    source_kind: kindFromFirefly(split.source_type) ?? '',
-    destination_name: split.destination_name ?? '',
-    destination_id: split.destination_id ?? '',
-    destination_kind: kindFromFirefly(split.destination_type) ?? '',
-    category_name: split.category_name ?? '',
-    budget_name: split.budget_name ?? '',
-    bill_name: split.bill_name ?? '',
-    tags: (split.tags ?? []).join(', '),
-    notes: split.notes ?? '',
-    foreign_amount: split.foreign_amount ?? '',
-    foreign_currency_code: split.foreign_currency_code ?? '',
-    reconciled: split.reconciled,
-  }));
 }
 
 // --- E5-11 — bulk operations -------------------------------------------------

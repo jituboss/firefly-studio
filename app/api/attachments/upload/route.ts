@@ -4,6 +4,7 @@ import { getActiveConnection } from '@/server/firefly/api';
 import { invalidateTags } from '@/server/firefly/cache';
 import { logger } from '@/lib/logger';
 import { csrfFailure } from '@/server/auth/csrf';
+import { resolveAndCheck, UrlGuardError } from '@/server/firefly/url-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,25 @@ export async function POST(request: NextRequest) {
 
   const connection = await getActiveConnection();
   if (!connection) return NextResponse.json({ error: 'No Firefly connection' }, { status: 409 });
+
+  // `formData()` reads the whole body into memory before anything can look at
+  // the file, so the size check below came too late to stop a large upload from
+  // being buffered first. The declared length is free to check up front.
+  const declared = Number.parseInt(request.headers.get('content-length') ?? '0', 10);
+  if (declared > MAX_BYTES + 64 * 1024) {
+    return NextResponse.json({ error: 'File is larger than 25 MB' }, { status: 413 });
+  }
+
+  // These routes fetch the Firefly URL directly rather than through
+  // `callFirefly`, so they have to pass the SSRF guard themselves.
+  try {
+    await resolveAndCheck(connection.baseUrl);
+  } catch (error) {
+    if (error instanceof UrlGuardError) {
+      return NextResponse.json({ error: 'Upload failed' }, { status: 502 });
+    }
+    throw error;
+  }
 
   const form = await request.formData();
   const file = form.get('file');

@@ -1,5 +1,6 @@
 import 'server-only';
 import { headers } from 'next/headers';
+import { trustedClientIp } from '@/lib/client-ip';
 
 /**
  * IP and user-agent for the current request, as recorded on sessions and audit
@@ -12,12 +13,13 @@ import { headers } from 'next/headers';
 export async function requestMeta(): Promise<{ ip: string | null; userAgent: string | null }> {
   const headerList = await headers();
   return {
-    // x-forwarded-for is a client-controlled header; it is trusted only as far
-    // as an audit hint, never for authorisation.
-    ip:
-      headerList.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-      headerList.get('x-real-ip') ??
-      null,
+    // The per-IP sign-in and sign-up limits key on this, so a header the client
+    // controls must not reach it — see `trustedClientIp`.
+    ip: trustedClientIp(
+      headerList.get('x-forwarded-for'),
+      headerList.get('x-real-ip'),
+      process.env.ACCESS_LOG_TRUST_PROXY === 'true',
+    ),
     userAgent: headerList.get('user-agent') ?? null,
   };
 }

@@ -10,6 +10,52 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.15.6] - 2026-12-02
+
+**Fixes the day totals on the Transactions list, and closes five security
+findings from a full review.** Upgrading from 0.15.5 needs no action, with one
+note for anyone running behind a reverse proxy (see "Sign-in rate limits" below).
+
+### Fixed
+
+- **A day's total no longer counts transfers as money in.** The header over each
+  day added every transfer to the day's net, so a day with 188,000 moved between
+  your own banks, 100,000 received and 140,401 spent read "+147,599" instead of
+  "-40,401". A transfer between your own accounts cannot change what you have, so
+  it now adds nothing to the whole-ledger total. It still appears in the entry
+  count and on its own row. Filtered to one account nothing changes: a transfer
+  out of it still counts as money out and a transfer into it as money in.
+
+### Security
+
+- **The SSRF guard now sees through IPv6 forms that carry an IPv4 address.**
+  `https://[::ffff:127.0.0.1]`, `[::ffff:a9fe:a9fe]` (the cloud metadata
+  service), NAT64, 6to4, the old IPv4-compatible form and the unspecified address
+  `::` were each judged as an unfamiliar IPv6 address and let through, so a
+  Firefly URL written that way could point the server at loopback, the private
+  network or instance metadata. Each is now judged by the IPv4 address it reaches.
+- **Sign-in and sign-up limits can no longer be dodged by forging
+  `X-Forwarded-For`.** The per-IP limits keyed on the first entry of that header,
+  which the client writes, so changing it on every attempt meant the limit never
+  fired. The header is now believed only when `ACCESS_LOG_TRUST_PROXY=true`, and
+  then the last entry is used, which is the one your proxy added itself.
+- **Sign-in rate limits: behind a reverse proxy, set `ACCESS_LOG_TRUST_PROXY=true`.**
+  Without it the app has no address it can believe, so every visitor shares one
+  per-IP bucket; the per-account limit is unchanged. Recorded session and audit
+  addresses are blank in that case rather than forged.
+- **Attachment downloads are always downloads.** Whatever Firefly stored, the
+  route now sends `Content-Disposition: attachment` and a sandboxing CSP, so an
+  uploaded `.html` or `.svg` cannot run on the app's origin if the URL is opened
+  directly. The `[id]` is held to an integer, closing a path-traversal into the
+  upstream URL, and both attachment routes now pass the SSRF guard like every
+  other call to Firefly. Uploads are refused by declared size before the body is
+  buffered.
+- **`/api/ready` no longer prints error text to anonymous callers.** It echoed
+  the database driver's message, which can name the host, database and user. The
+  reason goes to the log; the response says only ok or not ok.
+- A helper that had been exported from a `'use server'` file, and so was callable
+  as an unauthenticated endpoint, is now an ordinary module. It touched no data.
+
 ## [0.15.5] - 2026-12-02
 
 **Routine dependency updates.** Upgrading from 0.15.4 needs no action.

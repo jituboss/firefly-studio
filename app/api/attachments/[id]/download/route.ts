@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
+import { resolveAndCheck, UrlGuardError } from '@/server/firefly/url-guard';
+import { attachmentHeaders, isAttachmentId } from '@/lib/attachment-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +17,24 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
   const { id } = await params;
 
+  // `id` goes straight into the upstream path. Next hands it over percent-
+  // decoded, so "..%2f..%2fusers" arrives as "../../users" and walks out of
+  // /attachments. Firefly ids are integers; hold it to that.
+  if (!isAttachmentId(id)) {
+    return NextResponse.json({ error: 'Attachment not available' }, { status: 404 });
+  }
+
+  // Every other call to Firefly passes the SSRF guard in `callFirefly`; this
+  // one fetches directly, so it has to ask for itself.
+  try {
+    await resolveAndCheck(connection.baseUrl);
+  } catch (error) {
+    if (error instanceof UrlGuardError) {
+      return NextResponse.json({ error: 'Attachment not available' }, { status: 502 });
+    }
+    throw error;
+  }
+
   const upstream = await fetch(`${connection.baseUrl}/api/v1/attachments/${id}/download`, {
     headers: { authorization: `Bearer ${connection.token}` },
     redirect: 'manual',
@@ -27,11 +47,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   // The body is streamed rather than buffered, so a large receipt does not sit
   // in this process's memory.
   return new NextResponse(upstream.body, {
-    headers: {
-      'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream',
-      'content-disposition':
-        upstream.headers.get('content-disposition') ?? `attachment; filename="attachment-${id}"`,
-      'cache-control': 'private, no-store',
-    },
+    headers: attachmentHeaders(
+      id,
+      upstream.headers.get('content-type'),
+      upstream.headers.get('content-disposition'),
+    ),
   });
 }

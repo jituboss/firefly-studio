@@ -9,6 +9,7 @@ import { InlineCategory } from '@/components/transactions/inline-category';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatDate } from '@/lib/date';
+import { dayNetEffect, signedAmount } from '@/lib/day-net';
 import { add, toDecimal } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import type { Transaction, TransactionSplit } from '@/server/firefly/types';
@@ -54,31 +55,6 @@ const DAY_HEIGHT = 38;
  * second line crowded against the row border.
  */
 const ROW_HEIGHT = 64;
-
-/**
- * Which way this split points, and by how much.
- *
- * With no account in view the transaction type is the right answer: a
- * withdrawal is money leaving the ledger and a deposit is money arriving.
- *
- * Filtered to ONE account it is not, and a credit card is where that comes
- * apart. Firefly records paying the card off from a current account as a
- * `withdrawal` — it allows ASSET → DEBT for withdrawals and no transfer between
- * them at all — so the card's own list holds two withdrawals moving money in
- * opposite directions. Typed as spending, a 168,000 payment INTO the card
- * rendered as "−168,000" in red, directly under totals that now correctly call
- * it money in. Which side of the split the account sits on is the only thing
- * that answers it.
- */
-const signedAmount = (split: TransactionSplit, accountId?: string) => {
-  const magnitude = toDecimal(split.amount).abs();
-  if (accountId) {
-    if (split.source_id === accountId) return magnitude.negated();
-    if (split.destination_id === accountId) return magnitude;
-    return toDecimal(0);
-  }
-  return split.type === 'withdrawal' ? magnitude.negated() : magnitude;
-};
 
 /**
  * E5-01 — virtualised transaction grid.
@@ -155,7 +131,7 @@ export function TransactionTable({
       const net =
         currencies.size === 1
           ? buffer.reduce(
-              (sum, entry) => add(sum, signedAmount(entry.split, accountId)),
+              (sum, entry) => add(sum, dayNetEffect(entry.split, accountId)),
               toDecimal(0),
             )
           : null;

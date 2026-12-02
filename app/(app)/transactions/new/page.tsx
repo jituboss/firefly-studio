@@ -5,7 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { getTransaction } from '@/server/firefly/queries';
-import { splitsToInputs } from '@/server/firefly/transaction-actions';
+import { splitsToInputs } from '@/server/firefly/split-inputs';
 import { TransactionForm } from '@/components/transactions/transaction-form';
 import { toApiDate, now } from '@/lib/date';
 
@@ -39,7 +39,7 @@ export default async function NewTransactionPage({
               initialDate={today}
               initialCurrency={first.currency_code}
               initialGroupTitle={source.attributes.group_title ?? ''}
-              initialSplits={await splitsToInputs(splits)}
+              initialSplits={splitsToInputs(splits)}
             />
           </Shell>
         );

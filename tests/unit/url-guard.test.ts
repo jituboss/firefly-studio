@@ -159,3 +159,84 @@ describe('resolveAndCheck — how the answer is used', () => {
     });
   });
 });
+
+/**
+ * An IPv6 literal can carry an IPv4 address and the kernel routes it to that
+ * host. Before these were unwrapped, `[::ffff:127.0.0.1]` was neither "private"
+ * nor "always blocked" as far as the guard could tell, so an https literal
+ * reached loopback and the metadata service.
+ */
+describe('resolveAndCheck — IPv6 forms that carry an IPv4 address', () => {
+  // URL parsing rewrites the dotted tail to hex, so the literals below are what
+  // `new URL(...).hostname` really produces, not what the user typed.
+  const METADATA = ['::ffff:a9fe:a9fe', '::ffff:169.254.169.254', '64:ff9b::a9fe:a9fe'];
+  const LOOPBACK = ['::ffff:7f00:1', '::ffff:127.0.0.1', '::127.0.0.1', '64:ff9b::7f00:1'];
+  const PRIVATE = ['::ffff:a00:5', '::ffff:10.0.0.5', '::ffff:c0a8:101', '2002:c0a8:101::1'];
+
+  it('refuses a mapped or translated metadata address, even with private networks allowed', async () => {
+    env.FIREFLY_ALLOW_PRIVATE_NETWORKS = true;
+    for (const address of METADATA) {
+      resolvesTo(address, 6);
+      await expect(resolveAndCheck('https://x.example.com')).rejects.toThrow(/not permitted/i);
+    }
+  });
+
+  it('refuses a mapped loopback address by default', async () => {
+    for (const address of LOOPBACK) {
+      resolvesTo(address, 6);
+      await expect(resolveAndCheck('https://x.example.com')).rejects.toThrow(
+        /private network|not permitted/i,
+      );
+    }
+  });
+
+  it('refuses a mapped private address by default', async () => {
+    for (const address of PRIVATE) {
+      resolvesTo(address, 6);
+      await expect(resolveAndCheck('https://x.example.com')).rejects.toThrow(/private network/i);
+    }
+  });
+
+  it('allows a mapped private address only when the deployment opts in', async () => {
+    env.FIREFLY_ALLOW_PRIVATE_NETWORKS = true;
+    for (const address of PRIVATE) {
+      resolvesTo(address, 6);
+      await expect(resolveAndCheck('https://x.example.com')).resolves.toMatchObject({ address });
+    }
+  });
+
+  it('refuses the unspecified address, which connects to the local host', async () => {
+    env.FIREFLY_ALLOW_PRIVATE_NETWORKS = true;
+    for (const address of ['::', '0:0:0:0:0:0:0:0']) {
+      resolvesTo(address, 6);
+      await expect(resolveAndCheck('https://x.example.com')).rejects.toThrow(/not permitted/i);
+    }
+  });
+
+  it('catches the literal as typed, with no DNS lookup', async () => {
+    for (const url of [
+      'https://[::ffff:127.0.0.1]',
+      'https://[::ffff:169.254.169.254]',
+      'https://[::]',
+    ]) {
+      await expect(resolveAndCheck(url)).rejects.toThrow(UrlGuardError);
+    }
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('still allows a mapped PUBLIC address and a real IPv6 one', async () => {
+    for (const address of ['::ffff:808:808', '::ffff:8.8.8.8', '2606:4700:4700::1111']) {
+      resolvesTo(address, 6);
+      await expect(resolveAndCheck('https://x.example.com')).resolves.toMatchObject({ address });
+    }
+  });
+
+  it('leaves ::1 to the private-network rule it was always under', async () => {
+    resolvesTo('::1', 6);
+    await expect(resolveAndCheck('https://x.example.com')).rejects.toThrow(/private network/i);
+    env.FIREFLY_ALLOW_PRIVATE_NETWORKS = true;
+    await expect(resolveAndCheck('https://x.example.com')).resolves.toMatchObject({
+      address: '::1',
+    });
+  });
+});

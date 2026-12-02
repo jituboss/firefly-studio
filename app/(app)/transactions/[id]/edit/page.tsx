@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getSession } from '@/server/auth/session';
 import { getTransaction } from '@/server/firefly/queries';
-import { splitsToInputs } from '@/server/firefly/transaction-actions';
+import { splitsToInputs } from '@/server/firefly/split-inputs';
 import { TransactionForm } from '@/components/transactions/transaction-form';
 
 export const metadata: Metadata = { title: 'Edit transaction' };
@@ -47,7 +47,7 @@ export default async function EditTransactionPage({ params }: { params: Promise<
         initialTime={time}
         initialCurrency={first.currency_code}
         initialGroupTitle={group.attributes.group_title ?? ''}
-        initialSplits={await splitsToInputs(splits)}
+        initialSplits={splitsToInputs(splits)}
       />
     </div>
   );

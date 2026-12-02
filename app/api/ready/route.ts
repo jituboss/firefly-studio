@@ -15,27 +15,27 @@ export const dynamic = 'force-dynamic';
  * Postgres — so a Redis outage degrades rather than fails readiness.
  */
 export async function GET() {
-  const checks: Record<
-    string,
-    { ok: boolean; latencyMs?: number; error?: string; soft?: boolean }
-  > = {};
+  // What this answers is public: it is a probe endpoint, and an orchestrator
+  // needs ok / not ok. The reason is not for an anonymous caller — a database
+  // driver's message names the host, the database and the user ("password
+  // authentication failed for user …"), and a validation message names the
+  // misconfigured variable. Both go to the log, which is where an operator looks.
+  const checks: Record<string, { ok: boolean; latencyMs?: number; soft?: boolean }> = {};
 
   const database = await checkDatabase();
-  checks.database = database;
+  checks.database = { ok: database.ok, latencyMs: database.latencyMs };
+  if (!database.ok) logger.warn({ error: database.error }, 'Readiness: database check failed');
 
-  let redisConfigured = false;
   try {
-    redisConfigured = Boolean(getEnv().REDIS_URL);
+    getEnv();
   } catch (error) {
-    checks.environment = {
-      ok: false,
-      error: error instanceof Error ? error.message.split('\n')[1]?.trim() : 'invalid',
-    };
+    checks.environment = { ok: false };
+    logger.warn({ err: error }, 'Readiness: environment is invalid');
   }
 
-  checks.cache = redisConfigured
-    ? { ok: true, soft: true }
-    : { ok: true, soft: true, error: 'REDIS_URL unset — using Postgres fallback' };
+  // Redis being unset is a normal configuration (Postgres fallback), so it is
+  // reported as fine either way.
+  checks.cache = { ok: true, soft: true };
 
   const hardFailures = Object.entries(checks).filter(([, check]) => !check.ok && !check.soft);
   const ready = hardFailures.length === 0;

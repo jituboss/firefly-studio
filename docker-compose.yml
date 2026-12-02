@@ -82,7 +82,8 @@ services:
       # E1-16 — nginx-style access lines on stdout, visible in `docker logs`.
       # On unless explicitly disabled. TRUST_PROXY only when something really
       # is in front: otherwise a visitor can forge x-forwarded-for and write
-      # any address they like into the log.
+      # any address they like into the log. It also gives sign-in and sign-up
+      # a rate-limit bucket per client instead of one shared bucket.
       ACCESS_LOG: ${ACCESS_LOG:-true}
       ACCESS_LOG_STATIC: ${ACCESS_LOG_STATIC:-false}
       ACCESS_LOG_PROBES: ${ACCESS_LOG_PROBES:-false}

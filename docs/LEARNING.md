@@ -665,6 +665,42 @@ cost someone else a day.
   each advisory's paths, and the root of each path says whether the way in is
   eslint, Sentry's bundler plugin or something that runs.
 
+## 7i. Lessons from 0.15.6 — the day header's net
+
+- **A row's sign and a day's net are different questions.** `signedAmount` says
+  how a row is drawn (withdrawal negative, everything else positive, transfers in
+  a neutral tone). The day header summed it, so every transfer inflated the day.
+  `lib/day-net.ts` keeps both: `signedAmount` for rows, `dayNetEffect` for the sum,
+  which treats a whole-ledger transfer as 0 and is identical once an account is
+  in view. If another total is ever built from the list's rows, sum
+  `dayNetEffect`, not `signedAmount`.
+- **A number that looks plausible can be exactly wrong.** +147,599 was
+  138,000 + 50,000 + 100,000 − 1,304 − 137,700 − 1,397. Reproduce a reported
+  figure from the visible rows before changing code; when it matches, the cause
+  is the rule and not a data problem.
+
+## 7j. Lessons from the 0.15.6 security review
+
+- **A guard that knows IPv4 dotted quads is not an IPv4 guard.** `[::ffff:127.0.0.1]`
+  is loopback to the kernel and "an unfamiliar IPv6 address" to a range check.
+  `effectiveAddress` in `url-guard.ts` unwraps mapped, NAT64, 6to4, compatible and
+  `::` before any rule runs. Any new address rule goes after that, not before.
+- **Any code that calls `fetch(connection.baseUrl…)` itself skips the SSRF guard.**
+  `callFirefly` is the only path that runs `resolveAndCheck`. The two attachment
+  routes fetched directly and had never been through it. Grep for
+  `connection.baseUrl` before adding a route that streams a file.
+- **A header the client writes cannot key a limiter.** `requestMeta().ip` is now
+  null unless `ACCESS_LOG_TRUST_PROXY=true`, and the last forwarded entry when it
+  is. The first entry is the client's even behind a proxy, because proxies append.
+- **A route under `/api` gets no CSP from the middleware.** Anything it streams
+  that a user could have authored (attachments) needs its own
+  `Content-Disposition: attachment` and `sandbox`, not the page's policy.
+- **Check the premise before adding a guard.** A placeholder-key check for
+  docker-compose.yml was written and reverted: both placeholders decode to 34 and
+  35 bytes, the schema wants 32, so a stack without real keys already refuses to
+  boot. Decoding the strings took ten seconds and saved shipping dead code.
+- **A public endpoint answers ok or not ok.** Reasons go to the log.
+
 ## 8. Testing approach — what exists and what deliberately doesn't
 
 - **722 Vitest unit tests** in 46 files, over pure `lib/` modules plus four server modules. Run `pnpm test`, or
