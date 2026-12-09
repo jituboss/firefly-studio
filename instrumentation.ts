@@ -27,6 +27,15 @@ export async function register() {
    */
   installAccessLog();
 
+  // Capture: re-read messages that were left half-way, and blank old raw text.
+  if (
+    process.env.NEXT_RUNTIME === 'nodejs' &&
+    (env.NODE_ENV === 'production' || process.env.CAPTURE_SWEEPER === 'true')
+  ) {
+    const { startCaptureSweeper } = await import('@/server/ingest/sweeper');
+    startCaptureSweeper();
+  }
+
   logger.info(
     {
       nodeEnv: env.NODE_ENV,

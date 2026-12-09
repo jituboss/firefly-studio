@@ -10,6 +10,46 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-09
+
+**Capture: bank texts, turned into Firefly transactions.** A phone forwards each SMS to Firefly Studio, which reads it,
+matches it to your accounts and books it — or leaves it in an inbox when it is unsure. Upgrading from 0.16.0 runs two
+migrations (the Capture tables, then an index); nothing existing changes.
+
+### Added
+
+- **Capture** (`/capture`): sources (one per phone, with a token shown once), an inbox with a step-by-step trace for every
+  message, a Playground that reads pasted text without booking anything, and rules. Endpoint: `POST /api/capture/sms`
+  (also reachable as `/webhook/sms`, so an existing phone Shortcut keeps working; a source can adopt that Shortcut's
+  token). Setup guide for iOS Shortcuts and Android forwarders. See `docs/CAPTURE.md`.
+- **Packs, rules and profiles.** The engine knows no bank, shop or region. _Packs_ hold facts about a part of the world
+  (message templates, well-known payees, skip rules); this release ships a Bangladesh pack and a global English one.
+  _Rules_ are yours (cards, shops, categories, budgets) and live per user. A _profile_ is the JSON export of your rules
+  and settings; start a source from one, from a preset, or from scratch.
+- **Two-message events.** A loan installment announced as interest then principal is booked as one transaction with two
+  splits; a card bill paid in another currency is booked once the bank's debit and the card's foreign-currency credit
+  have both arrived, optionally through an exchange account. A half whose partner never comes is booked on its own after
+  its window (3 and 15 minutes).
+- **Optional language model** (Ollama, any OpenAI-compatible endpoint, or Anthropic) for messages no template reads.
+  Long digit runs are masked before text leaves the server, and a daily call limit applies.
+- A _Capture_ entry in the navigation; _Tags_ moved under _Categories_.
+
+### Changed
+
+- Payees, income sources, the accounts net-worth tiles, tags and piggy banks now convert other-currency amounts into the
+  primary currency at your stored rates, and say which currencies were converted. A payee paid in dollars no longer
+  shows 0 in a taka ledger; money with no rate stays in its own currency instead of vanishing.
+- Booking to a liability account (a card you owe on) uses its id, so Firefly no longer creates a look-alike expense
+  account.
+- The shared demo can use the Playground and rules but cannot connect a phone or a model.
+
+### Security
+
+- Dependency updates for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (dompurify), GHSA-m6qr-m48x-3xhh and
+  GHSA-w3gc-668g-rf8f (cross-spawn), GHSA-2756-j7rr-9464 (unzipper) and glob 14, as scoped overrides. The remaining
+  glob 7 copy under exceljs (GHSA-c6wh-w8c3-cv3g) is accepted with its reasoning in `pnpm-workspace.yaml`.
+- Rule patterns with nested quantifiers are rejected (catastrophic backtracking) and a user is capped at 3000 rules.
+
 ## [0.16.0] - 2026-12-09
 
 **A review inbox for transactions an import could not place, and a ledger-hygiene page that merges duplicate payees.**

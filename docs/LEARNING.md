@@ -883,6 +883,19 @@ pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 - The `pnpm-workspace.yaml` build-approval list may need updating if you add a new
   dependency with a native postinstall step — pnpm will error with a clear message if so.
 
+## 10b. Capture (SMS → transactions): lessons worth keeping
+
+- **Three layers, kept apart on purpose.** `lib/ingest/` (engine) names no bank, shop or region — a unit test scans it for
+  vocabulary; `lib/ingest/packs/` holds facts about a place; per-user rules hold what one person decided. Anything
+  personal that lands in the first two is a bug, however convenient it was to hard-code.
+- **A pair is a held message, not a new table.** The first half is stored fully resolved with status `held` and a
+  deadline in `nextAttemptAt`; the second claims it with one conditional UPDATE. A half whose partner never comes is
+  simply re-run with pairing off. Nothing waits in memory, so a restart changes nothing.
+- **A payee's `current_balance` is only its own-currency part.** Firefly returns 0 for a shop you paid in another
+  currency; use the insight endpoints and convert, and never turn a missing rate into a zero (`lib/payee-totals.ts`).
+- **A withdrawal to a liability needs the account id.** By name, Firefly looks among expense accounts and makes a new one.
+- **Vitest's default reporter crashes on Node 20 (`Map.groupBy`) and hides failures** — use `--reporter=json`.
+
 ## 11. If you're a different AI system continuing this cold, do this first
 
 1. `git log --oneline` and `cat PROJECT_PLAN.md` (skim §6, §8) to confirm this doc is

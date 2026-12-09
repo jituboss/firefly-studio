@@ -12,7 +12,11 @@ import {
   getAccountExpenseInsight,
   getAccountIncomeInsight,
   getAccountTransactions,
+  getExchangeRates,
 } from '@/server/firefly/queries';
+import { getExpenseByDestination, getIncomeBySource } from '@/server/firefly/report-queries';
+import { buildRateTable } from '@/lib/budget-currency';
+import { shownTotal, totalsByPayee } from '@/lib/payee-totals';
 import { resolveRangeFromParams } from '@/lib/date-range';
 import { formatDate, now, toApiDate } from '@/lib/date';
 import { addMonths } from '@/lib/amortisation';
@@ -96,6 +100,25 @@ export default async function AccountDetailPage({
   const currency = a.currency_code ?? chartCurrency ?? connection.primaryCurrency;
   const decimals = a.currency_decimal_places ?? 2;
 
+  // A payee's or income source's own balance is only the part in its account currency. Its
+  // lifetime total comes from the insight endpoints, added up across currencies.
+  let lifetime: ReturnType<typeof shownTotal> | null = null;
+  if (bucket === 'payee' || bucket === 'income') {
+    const [entries, rates] = await Promise.all([
+      (bucket === 'payee' ? getExpenseByDestination : getIncomeBySource)({
+        start: '2000-01-01',
+        end: today,
+      }),
+      getExchangeRates(),
+    ]);
+    const total = totalsByPayee(
+      entries,
+      connection.primaryCurrency,
+      buildRateTable(rates.data),
+    ).get(id);
+    if (total) lifetime = shownTotal(total);
+  }
+
   const trend = buildBalanceTrend(chart, currency);
   const moneyOut = expense[0];
   const moneyIn = income[0];
@@ -152,14 +175,19 @@ export default async function AccountDetailPage({
       <div
         className={`grid min-w-0 gap-4 sm:grid-cols-2 ${hasCashflow ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}
       >
-        <StatTile label="Current balance" note="Today">
+        <StatTile
+          label={
+            lifetime ? (bucket === 'payee' ? 'Total spent' : 'Total received') : 'Current balance'
+          }
+          note={lifetime?.note ?? 'Today'}
+        >
           <Amount
-            value={a.current_balance}
-            currency={currency}
-            decimalPlaces={decimals}
+            value={lifetime?.value ?? a.current_balance}
+            currency={lifetime?.currency ?? currency}
+            decimalPlaces={lifetime ? 2 : decimals}
             size="xl"
             showSign={false}
-            tone={toDecimal(a.current_balance).isNegative() ? 'expense' : 'neutral'}
+            tone={toDecimal(a.current_balance).isNegative() && !lifetime ? 'expense' : 'neutral'}
           />
         </StatTile>
 

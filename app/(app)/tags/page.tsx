@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Plus, Tag } from 'lucide-react';
+import { ArrowLeft, Plus, Tag } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection, readFailure } from '@/server/firefly/api';
-import { getTags } from '@/server/firefly/queries';
+import { getExchangeRates, getTags } from '@/server/firefly/queries';
+import { buildRateTable } from '@/lib/budget-currency';
 import { getExpenseByTag, getIncomeByTag } from '@/server/firefly/report-queries';
 import { resolveRangeFromParams } from '@/lib/date-range';
 import { buildBreakdown, chooseReportCurrency } from '@/lib/reports';
@@ -42,18 +43,25 @@ export default async function TagsPage({
   const range = resolveRangeFromParams(params, session.user.timezone);
   const scope = { start: range.start, end: range.end };
 
-  const [tagsResult, expense, income] = await Promise.all([
+  const [tagsResult, expense, income, ratesResult] = await Promise.all([
     getTags(),
     getExpenseByTag(scope),
     getIncomeByTag(scope),
+    getExchangeRates(),
   ]);
+  const rateTable = buildRateTable(ratesResult.data);
 
   // Resolve the currency across both payloads first, then hand it to each
   // breakdown as the preferred one, so spend and income cannot land on
   // different currencies and be compared as if they were the same.
-  const currency = chooseReportCurrency([...expense, ...income], connection.primaryCurrency);
-  const spent = buildBreakdown(expense, currency);
-  const earned = buildBreakdown(income, currency);
+  const currency = chooseReportCurrency(
+    [...expense, ...income],
+    connection.primaryCurrency,
+    rateTable,
+  );
+  // with rates, tags spent in another currency are converted instead of dropped (shown as 0)
+  const spent = buildBreakdown(expense, currency, {}, rateTable);
+  const earned = buildBreakdown(income, currency, {}, rateTable);
 
   // The insight endpoints key tags by name, which is also how the tag resource
   // identifies itself — there is no id to join on.
@@ -87,6 +95,13 @@ export default async function TagsPage({
     <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-1">
+          <Link
+            href="/categories"
+            className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center gap-1 text-xs"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            Categories
+          </Link>
           <h1 className="text-2xl font-semibold tracking-tight">Tags</h1>
           <p className="text-muted-foreground truncate text-sm">
             {rows.length} tag{rows.length === 1 ? '' : 's'} · {range.label}

@@ -57,6 +57,20 @@
       "when": 1793183984922,
       "tag": "0007_wealthy_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796798024046,
+      "tag": "0008_shiny_toad",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796805492059,
+      "tag": "0009_ordinary_shen",
+      "breakpoints": true
     }
   ]
 }

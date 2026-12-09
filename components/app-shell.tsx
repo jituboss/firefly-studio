@@ -25,9 +25,9 @@ import {
   Settings,
   Shapes,
   ShieldCheck,
-  Tags,
   Wallet,
   Workflow,
+  ScanText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -67,6 +67,8 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   /** Set until the milestone that implements the route lands. */
   milestone?: string;
+  /** Other routes that belong to this item, so it stays lit while you are on them. */
+  alsoActive?: string[];
 }
 
 /**
@@ -95,7 +97,7 @@ const NAV_SECTIONS: Array<{ heading: string; items: NavItem[] }> = [
     heading: 'Plan',
     items: [
       { href: '/budgets', label: 'Budgets', icon: Banknote },
-      { href: '/categories', label: 'Categories', icon: Shapes },
+      { href: '/categories', label: 'Categories', icon: Shapes, alsoActive: ['/tags'] },
       { href: '/bills', label: 'Subscriptions', icon: Receipt },
       { href: '/piggy-banks', label: 'Piggy banks', icon: PiggyBank },
       { href: '/attachments', label: 'Attachments', icon: Paperclip },
@@ -110,7 +112,7 @@ const NAV_SECTIONS: Array<{ heading: string; items: NavItem[] }> = [
     items: [
       { href: '/recurring', label: 'Recurring', icon: Repeat },
       { href: '/rules', label: 'Rules', icon: Workflow },
-      { href: '/tags', label: 'Tags', icon: Tags },
+      { href: '/capture', label: 'Capture', icon: ScanText },
       { href: '/currencies', label: 'Currencies', icon: Coins },
     ],
   },
@@ -145,7 +147,10 @@ function SidebarNav({
             {section.items.map((item) => {
               const active =
                 pathname === item.href ||
-                (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`));
+                (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`)) ||
+                (item.alsoActive ?? []).some(
+                  (extra) => pathname === extra || pathname.startsWith(`${extra}/`),
+                );
               const pending = Boolean(item.milestone);
               return (
                 <li key={item.href}>

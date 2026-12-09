@@ -5,7 +5,11 @@ import { Plus } from 'lucide-react';
 import { getSession } from '@/server/auth/session';
 import { getPreferences } from '@/server/preferences';
 import { getActiveConnection } from '@/server/firefly/api';
-import { getAccountsSafe } from '@/server/firefly/queries';
+import { getAccountsSafe, getExchangeRates } from '@/server/firefly/queries';
+import { getExpenseByDestination, getIncomeBySource } from '@/server/firefly/report-queries';
+import { buildRateTable } from '@/lib/budget-currency';
+import { shownTotal, totalsByPayee, type PayeeTotal } from '@/lib/payee-totals';
+import { now, toApiDate } from '@/lib/date';
 import {
   accountBucket,
   countsTowardNetWorth,
@@ -57,7 +61,24 @@ export default async function AccountsPage({
     ? (rawView as Bucket)
     : 'money';
 
-  const responses = await Promise.all(FETCH_TYPES.map((type) => getAccountsSafe({ type })));
+  const wantsTotals = view === 'payee' || view === 'income';
+  const [responses, ratesResult] = await Promise.all([
+    Promise.all(FETCH_TYPES.map((type) => getAccountsSafe({ type }))),
+    getExchangeRates(),
+  ]);
+  const rateTable = buildRateTable(ratesResult.data);
+
+  // A payee's own `current_balance` only counts the part in its account currency, which is why a
+  // shop paid in dollars read 0. The insight endpoints list every currency; add them up here.
+  let lifetime = new Map<string, PayeeTotal>();
+  if (wantsTotals) {
+    const scope = {
+      start: '2000-01-01',
+      end: toApiDate(now(session.user.timezone), session.user.timezone),
+    };
+    const entries = await (view === 'payee' ? getExpenseByDestination : getIncomeBySource)(scope);
+    lifetime = totalsByPayee(entries, connection.primaryCurrency, rateTable);
+  }
 
   // Firefly can return the same account under more than one type query, so
   // de-duplicate before anything is counted or totalled.
@@ -67,20 +88,34 @@ export default async function AccountsPage({
   }
   const accounts = [...byId.values()];
 
-  const summary = summariseNetWorth(accounts, connection.primaryCurrency);
+  const summary = summariseNetWorth(accounts, connection.primaryCurrency, rateTable);
 
   const rows: AccountRow[] = accounts.map((account) => {
     const a = account.attributes;
     const bucket = accountBucket(a.type);
+    let balance = a.current_balance ?? '0';
+    let currency = a.currency_code ?? connection.primaryCurrency;
+    let decimals = a.currency_decimal_places ?? 2;
+    let note: string | undefined;
+    const total =
+      bucket === (view === 'payee' ? 'payee' : 'income') ? lifetime.get(account.id) : undefined;
+    if (total) {
+      const shown = shownTotal(total);
+      balance = shown.value;
+      currency = shown.currency;
+      decimals = 2;
+      note = shown.note;
+    }
     return {
       id: account.id,
       name: a.name,
       bucket,
       kind: bucket === 'money' ? moneyKind(account) : null,
       role: bucket === 'money' ? roleLabel(account) : '',
-      balance: a.current_balance ?? '0',
-      currency: a.currency_code ?? connection.primaryCurrency,
-      decimals: a.currency_decimal_places ?? 2,
+      balance,
+      currency,
+      decimals,
+      note,
       active: a.active !== false,
       countsTowardNetWorth: countsTowardNetWorth(account),
       lastActivity: a.last_activity ? a.last_activity.slice(0, 10) : null,
@@ -118,11 +153,16 @@ export default async function AccountsPage({
             value={summary.netWorth}
             currency={summary.currency}
             tone="auto"
-            note={
+            note={[
               summary.excludedAccounts > 0
                 ? `Today · ${summary.countedAccounts} counted, ${summary.excludedAccounts} archived or off net worth`
-                : `Today · ${summary.countedAccounts} accounts counted`
-            }
+                : `Today · ${summary.countedAccounts} accounts counted`,
+              summary.convertedCurrencies.length > 0
+                ? `includes ${summary.convertedCurrencies.join(', ')} converted${summary.rateAsOf ? ` (rates ${summary.rateAsOf})` : ''}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
           <SummaryTile
             label="Assets"

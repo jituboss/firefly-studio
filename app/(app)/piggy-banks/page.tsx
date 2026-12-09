@@ -6,7 +6,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection, readFailure } from '@/server/firefly/api';
-import { getPiggyBanks } from '@/server/firefly/queries';
+import { getExchangeRates, getPiggyBanks } from '@/server/firefly/queries';
+import { buildRateTable } from '@/lib/budget-currency';
+import { convert } from '@/lib/fx';
 import type { PiggyBank } from '@/server/firefly/types';
 import { parseFireflyDate, now, differenceInCalendarDays } from '@/lib/date';
 import { add, subtract, toDecimal } from '@/lib/money';
@@ -66,14 +68,25 @@ export default async function PiggyBanksPage() {
     );
   });
 
-  // Totals in the connection's currency only, as everywhere else.
+  // Totals in the connection's currency; a goal in another currency is converted when a rate
+  // exists, and left out (and said so below) when it does not.
   const currency = connection.primaryCurrency;
+  const rateTable = buildRateTable((await getExchangeRates()).data);
+  const leftOut = new Set<string>();
   let totalSaved = toDecimal(0);
   let totalTarget = toDecimal(0);
   for (const piggy of piggies) {
-    if ((piggy.attributes.currency_code ?? currency) !== currency) continue;
-    totalSaved = add(totalSaved, piggy.attributes.current_amount);
-    totalTarget = add(totalTarget, piggy.attributes.target_amount ?? 0);
+    const code = (piggy.attributes.currency_code ?? currency).toUpperCase();
+    const toPrimary = (value: string): string | null =>
+      code === currency.toUpperCase() ? value : convert(value, code, currency, rateTable);
+    const saved = toPrimary(piggy.attributes.current_amount ?? '0');
+    const target = toPrimary(piggy.attributes.target_amount ?? '0');
+    if (saved === null || target === null) {
+      leftOut.add(code);
+      continue;
+    }
+    totalSaved = add(totalSaved, saved);
+    totalTarget = add(totalTarget, target);
   }
   const stillToSave = subtract(totalTarget, totalSaved);
 
@@ -108,6 +121,11 @@ export default async function PiggyBanksPage() {
             tone={stillToSave.isNegative() ? 'income' : 'neutral'}
           />
         </section>
+      ) : null}
+      {leftOut.size > 0 ? (
+        <p className="text-muted-foreground -mt-3 text-xs">
+          {[...leftOut].sort().join(', ')} goals are not in these totals — no exchange rate.
+        </p>
       ) : null}
 
       {piggies.length === 0 ? (

@@ -36,6 +36,8 @@ export interface AccountRow {
   countsTowardNetWorth: boolean;
   lastActivity: string | null;
   detail: string | null;
+  /** Disclosure for a converted or partly unconverted figure ("incl. USD converted"). */
+  note?: string;
 }
 
 type View = AccountBucket;
@@ -311,6 +313,7 @@ function AccountList({
                     {[
                       row.role,
                       row.detail,
+                      row.note,
                       row.lastActivity
                         ? formatDate(row.lastActivity, { timezone, locale, style: 'relative' })
                         : null,

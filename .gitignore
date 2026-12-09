@@ -42,3 +42,6 @@ deploy/**
 !deploy/*/
 !deploy/*/README.md
 !deploy/*/*.example.yml
+
+# vitest cache
+.vitest/

@@ -4,7 +4,8 @@ import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
-import { getTag, getTagTransactions } from '@/server/firefly/queries';
+import { getExchangeRates, getTag, getTagTransactions } from '@/server/firefly/queries';
+import { buildRateTable } from '@/lib/budget-currency';
 import { getExpenseByTag, getIncomeByTag } from '@/server/firefly/report-queries';
 import { resolveRangeFromParams } from '@/lib/date-range';
 import { formatDate } from '@/lib/date';
@@ -47,18 +48,28 @@ export default async function TagDetailPage({
   }
 
   const scope = { start: range.start, end: range.end };
-  const [transactions, expense, income] = await Promise.all([
+  const [transactions, expense, income, ratesResult] = await Promise.all([
     getTagTransactions(name, { ...scope, limit: 25 }),
     getExpenseByTag(scope),
     getIncomeByTag(scope),
+    getExchangeRates(),
   ]);
+  const rateTable = buildRateTable(ratesResult.data);
 
-  const currency = chooseReportCurrency([...expense, ...income], connection.primaryCurrency);
+  const currency = chooseReportCurrency(
+    [...expense, ...income],
+    connection.primaryCurrency,
+    rateTable,
+  );
   // `buildBreakdown` already collapses the one-row-per-currency duplication the
   // insight endpoints return; picking this tag's row out of it is all that is
   // left. Summing the raw arrays here would add euros to dollars.
-  const spentRow = buildBreakdown(expense, currency).rows.find((row) => row.name === name);
-  const earnedRow = buildBreakdown(income, currency).rows.find((row) => row.name === name);
+  const spentRow = buildBreakdown(expense, currency, {}, rateTable).rows.find(
+    (row) => row.name === name,
+  );
+  const earnedRow = buildBreakdown(income, currency, {}, rateTable).rows.find(
+    (row) => row.name === name,
+  );
   const spent = toDecimal(spentRow?.amount ?? '0').abs();
   const earned = toDecimal(earnedRow?.amount ?? '0').abs();
 

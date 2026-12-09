@@ -1,4 +1,5 @@
 import { add, subtract, toDecimal } from '@/lib/money';
+import { convert, type RateTable } from '@/lib/fx';
 import type { Account, AccountType } from '@/server/firefly/types';
 
 /**
@@ -102,6 +103,10 @@ export interface NetWorthSummary {
   countedAccounts: number;
   /** Balances held in other currencies, which cannot be converted. */
   otherCurrencies: CurrencyTotal[];
+  /** Currencies whose balances were converted into the headline figures. */
+  convertedCurrencies: string[];
+  /** Date of the newest exchange rate used, when anything was converted. */
+  rateAsOf: string | null;
   /** Archived or explicitly excluded from net worth. */
   excludedAccounts: number;
 }
@@ -115,7 +120,11 @@ export function countsTowardNetWorth(account: Account): boolean {
   return account.attributes.active !== false && account.attributes.include_net_worth !== false;
 }
 
-export function summariseNetWorth(accounts: Account[], preferredCurrency: string): NetWorthSummary {
+export function summariseNetWorth(
+  accounts: Account[],
+  preferredCurrency: string,
+  rates: RateTable | null = null,
+): NetWorthSummary {
   const preferred = preferredCurrency.toUpperCase();
   const money = accounts.filter((account) => accountBucket(account.attributes.type) === 'money');
 
@@ -126,21 +135,27 @@ export function summariseNetWorth(accounts: Account[], preferredCurrency: string
   let liabilities = toDecimal(0);
   let countedAccounts = 0;
   const otherByCurrency = new Map<string, ReturnType<typeof toDecimal>>();
+  const converted = new Set<string>();
 
   for (const account of counted) {
     const balance = account.attributes.current_balance;
     const currency = currencyOf(account, preferred);
 
+    let inPreferred: string | null = balance;
     if (currency !== preferred) {
-      otherByCurrency.set(currency, add(otherByCurrency.get(currency) ?? 0, balance));
-      continue;
+      inPreferred = rates ? convert(balance ?? '0', currency, preferred, rates) : null;
+      if (inPreferred === null) {
+        otherByCurrency.set(currency, add(otherByCurrency.get(currency) ?? 0, balance));
+        continue;
+      }
+      converted.add(currency);
     }
 
     countedAccounts += 1;
     if (account.attributes.type === 'liabilities') {
-      liabilities = add(liabilities, balance);
+      liabilities = add(liabilities, inPreferred);
     } else {
-      assets = add(assets, balance);
+      assets = add(assets, inPreferred);
     }
   }
 
@@ -161,6 +176,8 @@ export function summariseNetWorth(accounts: Account[], preferredCurrency: string
     liabilities: liabilities.toString(),
     countedAccounts,
     otherCurrencies,
+    convertedCurrencies: [...converted].sort(),
+    rateAsOf: converted.size > 0 ? (rates?.asOf ?? null) : null,
     excludedAccounts,
   };
 }

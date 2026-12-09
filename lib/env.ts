@@ -88,6 +88,16 @@ const serverSchema = z.object({
   MANAGED_FIREFLY_ADMIN_PASSWORD: z.string().min(1).optional(),
   MANAGED_FIREFLY_LABEL: z.string().default('Managed Firefly III'),
 
+  // Capture — an instance-wide default language model for reading messages no template
+  // recognises. Optional: with none set, Capture reads known bank formats only and sends
+  // everything else to the inbox. A user can still bring their own in Capture → Model.
+  CAPTURE_AI_PROVIDER: z.enum(['ollama', 'openai', 'anthropic']).optional(),
+  CAPTURE_AI_BASE_URL: z.string().url().optional(),
+  CAPTURE_AI_MODEL: z.string().min(1).optional(),
+  CAPTURE_AI_API_KEY: z.string().min(1).optional(),
+  /** Days a message's raw text is kept before it is blanked (the parsed result stays). */
+  CAPTURE_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+
   SENTRY_DSN: z.string().optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   OTEL_SERVICE_NAME: z.string().default('firefly-studio'),

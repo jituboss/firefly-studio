@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Plus, Shapes } from 'lucide-react';
+import { Plus, Shapes, Tags } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { getSession } from '@/server/auth/session';
@@ -130,6 +130,12 @@ export default async function CategoriesPage({
           <DateRangePicker label={range.label} />
           <Button asChild size="sm" variant="outline">
             <Link href="/categories/uncategorised">Uncategorised</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/tags">
+              <Tags className="size-4" aria-hidden="true" />
+              Tags
+            </Link>
           </Button>
           <Button asChild size="sm">
             <Link href="/categories/new">

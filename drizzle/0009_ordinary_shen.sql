@@ -1,0 +1,1 @@
+CREATE INDEX "ingest_messages_held_idx" ON "ingest_messages" USING btree ("next_attempt_at") WHERE "ingest_messages"."status" = 'held';

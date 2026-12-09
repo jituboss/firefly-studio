@@ -121,6 +121,13 @@ export const COMMANDS: readonly CommandEntry[] = [
     keywords: 'repeat schedule',
   },
   { id: 'rules', label: 'Rules', href: '/rules', group: 'Pages', keywords: 'automation' },
+  {
+    id: 'capture',
+    label: 'Capture',
+    href: '/capture',
+    group: 'Pages',
+    keywords: 'sms webhook import bank messages shortcut',
+  },
   { id: 'tags', label: 'Tags', href: '/tags', group: 'Pages' },
   { id: 'currencies', label: 'Currencies', href: '/currencies', group: 'Pages', keywords: 'money' },
   {

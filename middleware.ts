@@ -127,6 +127,6 @@ export function middleware(request: NextRequest) {
 // routed through a session check on every export.
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|monitoring|favicon.ico|robots.txt|icon.png|icon.svg|apple-icon.png|manifest.webmanifest|sw.js|offline.html|fonts/).*)',
+    '/((?!api|webhook|_next/static|_next/image|monitoring|favicon.ico|robots.txt|icon.png|icon.svg|apple-icon.png|manifest.webmanifest|sw.js|offline.html|fonts/).*)',
   ],
 };

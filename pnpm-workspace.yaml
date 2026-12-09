@@ -25,14 +25,21 @@ allowBuilds:
 # patched line (October 2026 audit). Each is scoped to the vulnerable range so
 # it stops applying on its own once the parent moves past it, and each stays
 # inside the major the parent asked for.
-#   dompurify     jspdf          GHSA-cg2g-xh64-v4q7 (critical), GHSA-mrv2-3pqr-j5jr
+#   dompurify     jspdf          GHSA-cg2g-xh64-v4q7 (critical), GHSA-mrv2-3pqr-j5jr,
+#                                GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j
+#   cross-spawn   eslint         GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (Windows-only, dev tooling)
+#   unzipper      exceljs        GHSA-2756-j7rr-9464 (same 0.12 line)
+#   glob          sentry         GHSA-c6wh-w8c3-cv3g (same 14 line; exceljs's glob 7 has no patched 7.x)
 #   sharp         next, webpack  GHSA-wq5f-xc86-pv6w (high)
 #   source-map-js next > postcss GHSA-68fv-2mgg-jv7q (high)
 #   vite          @sentry/nextjs GHSA-587h-7wmj-h5pm (high) and five lesser ones
 #   fast-uri      webpack > ajv  GHSA-w74x-v6f9-j3xg and three lesser ones
 overrides:
   postcss: ^8.5.28
-  dompurify@<3.4.17: ^3.4.17
+  dompurify@<3.5.0: ^3.5.0
+  cross-spawn@<7.1.1: ^7.1.1
+  unzipper@<0.12.4: ^0.12.4
+  glob@>=14.0.0 <14.0.6: ^14.0.6
   sharp: ^0.35.5
   source-map-js@<1.2.2: ^1.2.2
   vite@>=8.0.0 <8.3.3: ^8.3.5
@@ -84,9 +91,20 @@ overrides:
 #     the original source) via webpack's minimizer plugin and vite. Terser does
 #     appear in the standalone tree as a transitive of webpack, but nothing at
 #     runtime minifies; at build time the maps are our own and the source is open.
+#
+# GHSA-c6wh-w8c3-cv3g (glob <=14.0.5: an absolute `ignore` pattern is bypassed when
+# the root/cwd path contains braces), accepted at the user's direction for 0.17.0.
+# The remaining copy is glob 7.2.3 under exceljs > archiver > archiver-utils (the
+# Sentry copy, glob 14, is lifted by the override above). 7.x has no patched
+# release and the fix is seven majors away, so an override would break the rule
+# above and archiver-utils' callback API. archiver only calls glob from
+# `archiver.glob()`, which exceljs never uses; it writes the XLSX parts it builds
+# itself, so no pattern or root path is ever attacker-shaped. Revisit when exceljs
+# moves off archiver 5.
 # Revisit when Sentry, eslint and vite release against the patched lines.
 auditConfig:
   ignoreGhsas:
+    - GHSA-c6wh-w8c3-cv3g
     - GHSA-67mh-4wv8-2f99
     - GHSA-w5hq-g745-h8pq
     - GHSA-3g3m-2fjr-6pw4

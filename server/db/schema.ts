@@ -582,3 +582,130 @@ export const connectionPublicColumns = {
   isDefault: fireflyConnections.isDefault,
   createdAt: fireflyConnections.createdAt,
 } as const;
+
+// ---------------------------------------------------------------------------
+// Capture — automatic transaction capture from SMS, email and statements
+// (docs/CAPTURE.md). Messages are stored before they are parsed, so nothing is
+// lost while the model or Firefly is down; the raw text is sealed because it
+// carries balances and account numbers.
+// ---------------------------------------------------------------------------
+
+export const ingestSources = pgTable(
+  'ingest_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Where its transactions are booked. */
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => fireflyConnections.id, { onDelete: 'cascade' }),
+    /** `sms` today; `email` and `statement` are the same pipeline with a different front door. */
+    kind: text('kind').notNull().default('sms'),
+    label: text('label').notNull(),
+    /** SHA-256 of the bearer token. The token itself is shown once and never stored. */
+    tokenHash: text('token_hash').notNull(),
+    /** Last 4 characters, for display only. */
+    tokenHint: text('token_hint').notNull(),
+    /** Booking policy overrides (see lib/ingest/types.ts `Policy`). */
+    settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+    /** `active` books; `paused` stores the message and does nothing else; `dry_run` parses but never books. */
+    status: text('status').notNull().default('active'),
+    lastReceivedAt: timestamp('last_received_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('ingest_sources_token_hash_idx').on(table.tokenHash),
+    index('ingest_sources_user_idx').on(table.userId),
+  ],
+);
+
+export const ingestMessages = pgTable(
+  'ingest_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => ingestSources.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // --- the message as received, sealed (server/crypto) ---------------------
+    rawCiphertext: text('raw_ciphertext'),
+    rawNonce: text('raw_nonce'),
+    rawAuthTag: text('raw_auth_tag'),
+    keyVersion: smallint('key_version').notNull().default(1),
+    sender: text('sender'),
+    /** SHA-256 of the normalised text, for exact-duplicate detection. */
+    contentHash: text('content_hash').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    /** received → processing → booked | skipped | duplicate | needs_input | failed | held */
+    status: text('status').notNull().default('received'),
+    skipCode: text('skip_code'),
+    reason: text('reason'),
+    /** `template:<id>` or `model`. */
+    parser: text('parser'),
+    candidate: jsonb('candidate').$type<Record<string, unknown>>(),
+    trace: jsonb('trace').$type<unknown[]>(),
+    fireflyGroupId: text('firefly_group_id'),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index('ingest_messages_source_received_idx').on(table.sourceId, table.receivedAt),
+    index('ingest_messages_user_status_idx').on(table.userId, table.status),
+    index('ingest_messages_hash_idx').on(table.sourceId, table.contentHash),
+    index('ingest_messages_retry_idx')
+      .on(table.nextAttemptAt)
+      .where(sql`${table.status} in ('received', 'failed')`),
+    // halves of a pair waiting for their partner; the sweeper looks for the ones whose time ran out
+    index('ingest_messages_held_idx')
+      .on(table.nextAttemptAt)
+      .where(sql`${table.status} = 'held'`),
+  ],
+);
+
+/** The user's capture configuration: account mappings, rules, aliases, ignores, budgets. */
+export const ingestMappings = pgTable(
+  'ingest_mappings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    pattern: text('pattern').notNull(),
+    value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+    enabled: boolean('enabled').notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [index('ingest_mappings_user_kind_idx').on(table.userId, table.kind)],
+);
+
+/**
+ * A language model the user has chosen to read messages no template recognises. The key is sealed
+ * like a Firefly token. `provider` is `ollama`, `openai` (any OpenAI-compatible endpoint) or
+ * `anthropic`; no row means the instance default, and no instance default means no model.
+ */
+export const userAiSettings = pgTable('user_ai_settings', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  provider: text('provider').notNull(),
+  baseUrl: text('base_url'),
+  model: text('model').notNull(),
+  keyCiphertext: text('key_ciphertext'),
+  keyNonce: text('key_nonce'),
+  keyAuthTag: text('key_auth_tag'),
+  keyVersion: smallint('key_version').notNull().default(1),
+  keyHint: text('key_hint'),
+  /** Send the account balance to the provider. Off by default: reading a transaction does not need it. */
+  sendBalance: boolean('send_balance').notNull().default(false),
+  enabled: boolean('enabled').notNull().default(true),
+  dailyLimit: integer('daily_limit').notNull().default(200),
+  ...timestamps,
+});

@@ -29,7 +29,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
-  Tags,
   Wallet,
   Workflow,
   X,
@@ -111,7 +110,6 @@ const MORE_LINKS: Array<{
   { href: '/piggy-banks', label: 'Piggy banks', icon: PiggyBank },
   { href: '/recurring', label: 'Recurring', icon: Repeat },
   { href: '/rules', label: 'Rules', icon: Workflow },
-  { href: '/tags', label: 'Tags', icon: Tags },
   { href: '/currencies', label: 'Currencies', icon: Coins },
   { href: '/attachments', label: 'Attachments', icon: Paperclip },
   { href: '/settings', label: 'Settings', icon: Settings },
@@ -727,7 +725,10 @@ function MoreMenu({
 
         <ul className="grid grid-cols-4 gap-2">
           {links.map((link) => {
-            const active = isActiveHref(pathname, link.href);
+            // Tags live under Categories now, so Categories stays lit while you are in them.
+            const active =
+              isActiveHref(pathname, link.href) ||
+              (link.href === '/categories' && isActiveHref(pathname, '/tags'));
             return (
               <li key={link.href}>
                 <Link

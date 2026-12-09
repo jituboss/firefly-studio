@@ -16,6 +16,7 @@ describe('demo capabilities', () => {
     expect(isDemoAllowed('changeCredentials')).toBe(false);
     expect(isDemoAllowed('deleteAccount')).toBe(false);
     expect(isDemoAllowed('elevateSession')).toBe(false);
+    expect(isDemoAllowed('capture')).toBe(false);
   });
 
   // The whole point of the demo. A finance app that cannot record a
@@ -36,7 +37,7 @@ describe('demo capabilities', () => {
   });
 
   it('points somewhere useful rather than just saying no', () => {
-    // Four of the five suggest making a real account; the danger-zone one
+    // All but the danger-zone one suggest making a real account; the danger-zone one
     // explains the reset instead, which is the useful thing there.
     const suggestions = Object.values(DEMO_REFUSAL).filter((m) => /own account|resets/.test(m));
     expect(suggestions).toHaveLength(Object.keys(DEMO_REFUSAL).length);

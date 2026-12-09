@@ -1,0 +1,83 @@
+# Capture
+
+Capture turns bank and wallet messages into Firefly III transactions. A phone (iOS Shortcut or an
+Android forwarder) POSTs each SMS to Firefly Studio; Studio reads it, matches it to your accounts,
+and books it. Anything it is unsure about waits in the Capture inbox instead of being guessed.
+
+Email alerts and statement upload are planned: they are the same pipeline with a different front
+door (`ingest_sources.kind`).
+
+## How a message is handled
+
+1. **Stored** — the raw text is sealed (AES-GCM) and deleted after `CAPTURE_RETENTION_DAYS` (90).
+2. **Filtered** — OTPs, promos, merchant receipts, wallet add-money credits and bill notices are
+   skipped, with the reason recorded (`lib/ingest/filters.ts`).
+3. **Read** — the templates of the source's active _packs_ first. A language model is asked
+   only when no template fits, and only if the user configured one.
+4. **Resolved** — card/wallet → your account (`account_ref` rules), then your own rules, then
+   payee → category → budget. Nothing is invented: a category or budget is used only if it exists
+   in the user's Firefly (or is bound by a rule).
+5. **Gated** — unknown payee → the fallback account + `needs-review` tag; unknown income → the
+   black-hole account; no account → inbox. All names are per-source settings.
+6. **De-duplicated** — provider reference, fingerprint, and same-amount checks against Firefly.
+7. **Booked** — or retried with backoff if Firefly was unreachable.
+
+Every step is recorded as a trace you can expand in the inbox; the Playground runs the same
+pipeline on pasted text without booking.
+
+## Endpoint
+
+`POST /api/capture/sms` (also reachable as `/webhook/sms`) with `Authorization: Bearer fsc_…`.
+Body: JSON, form or plain text; keys `sms|message|text|body|content` and optional `sender|from`.
+`GET` on the same path is an unauthenticated health check. Tokens are shown once and stored hashed;
+rotate from the source's settings.
+
+## Language model (optional)
+
+Settings → Capture → Model. Ollama, any OpenAI-compatible endpoint, or Anthropic. Digit runs of
+five or more are masked to their last four before text leaves the server; balances are removed
+unless you opt in. A daily call limit applies. Operators can set an instance default with
+`CAPTURE_AI_PROVIDER`, `CAPTURE_AI_MODEL`, `CAPTURE_AI_BASE_URL`, `CAPTURE_AI_API_KEY`.
+
+## Three layers
+
+| Layer      | Lives in               | Knows                                                                                                                                                                          |
+| ---------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Engine     | `lib/ingest/*`         | How to read, resolve, gate and book. No bank, shop or region names (a unit test scans for them).                                                                               |
+| Packs      | `lib/ingest/packs/*`   | Facts about the world: message templates, well-known payees and keywords mapped to _concepts_, skip rules, model hints. Ships `bd` (Bangladeshi banks and bKash) and `global`. |
+| User rules | `ingest_mappings` (DB) | Your cards, shops, categories, budgets, ignore patterns. Never in the repo.                                                                                                    |
+
+Packs speak in **concepts** (`food`, `groceries`, `transport`, `income`, … — `lib/ingest/concepts.ts`).
+A concept becomes one of the user's categories by (1) a `category` rule bound to it, (2) an existing
+Firefly category whose name matches the concept's synonyms, else (3) it stays uncategorised and the
+trace says why.
+
+To add a country or provider, add a folder under `lib/ingest/packs/`, export a `Pack`, and register
+it in `packs/index.ts`. Each source chooses its packs (sources created before packs existed use all).
+
+## Rules, presets and profiles
+
+Rule kinds: `account_ref`, `rule`, `payee_alias`, `ignore`, `category_budget`, `category`,
+`keyword`, `travel`. Patterns are regexes where noted; nested quantifiers such as `(a+)+` are
+rejected (ReDoS guard) and a user is capped at 3000 rules.
+
+A **profile** is JSON (`{version:1, name?, packs?, policy?, mappings[]}`): export one from Capture →
+Rules, import it on another instance, or pick it in the _Add a source_ wizard ("My own profile"),
+which prefills packs, tag and fallback names. **Presets** are shipped profiles (a starter category
+set, one per concept) applied from Rules.
+
+## Moving from the old standalone webhook
+
+Add a source, open "Keep the token my phone already uses" and paste the Shortcut's current token:
+the phone keeps working with no change. Import your profile first for rules and policy.
+
+## Shared demo
+
+The demo account can use the Playground and rules but cannot create sources, rotate tokens, save a
+model key or run the model; sources owned by the demo account answer 403 on the endpoint.
+
+## Not yet ported from the old standalone webhook
+
+- Paired-SMS correlators (needs a pending-pairs table and a sweeper flush): (EBL home-loan interest + principal split; EBL USD card payment pair).
+- Bill-SMS card-interest detection (currently bill notices are skipped).
+- A status endpoint for external monitoring.

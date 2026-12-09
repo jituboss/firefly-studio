@@ -36,6 +36,22 @@ const nextConfig: NextConfig = {
   // every import route 500'd. Bundled, webpack resolves it at build time.
   serverExternalPackages: ['pg', 'pino', 'pino-pretty'],
   typedRoutes: true,
+  // unzipper >= 0.12.4 (the Zip Slip fix, GHSA-2756-j7rr-9464, reached through exceljs) lazily
+  // requires the AWS SDK for its S3 reader. Nothing here opens an archive from S3, so the
+  // require is left as a runtime one that is never reached rather than a build error.
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      config.externals = [
+        ...(Array.isArray(config.externals) ? config.externals : [config.externals ?? []]),
+        { '@aws-sdk/client-s3': 'commonjs @aws-sdk/client-s3' },
+      ];
+    }
+    return config;
+  },
+  async rewrites() {
+    // The address the standalone SMS webhook used, so an existing phone Shortcut keeps working.
+    return [{ source: '/webhook/sms', destination: '/api/capture/sms' }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

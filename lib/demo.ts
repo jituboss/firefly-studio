@@ -44,6 +44,15 @@ export const DEMO_CAPABILITIES = {
    */
   elevateSession: false,
 
+  /**
+   * Refused. Capture connects a phone or a language model to an account: it mints public webhook
+   * endpoints with bearer tokens, stores API keys, and makes this server call a model host the
+   * visitor names. On an account whose password is published that means strangers leaving
+   * endpoints behind, spending the operator's model credits, and breaking the next visitor's
+   * setup. Reading messages in the Playground, and editing rules, stay allowed.
+   */
+  capture: false,
+
   /** ALLOWED. This is the demo: transactions, budgets, rules, tags, reports. */
   ledgerWrites: true,
 
@@ -68,6 +77,8 @@ export const DEMO_REFUSAL: Record<
     'The demo account cannot be deleted — everyone shares it. Create your own account if you want one you can remove.',
   elevateSession:
     'The demo cannot unlock destructive operations. Create your own account to use them.',
+  capture:
+    'Connecting a phone or a language model is switched off in the shared demo. The Playground and rules work here — create your own account to connect a phone.',
 };
 
 export function isDemoAllowed(capability: DemoCapability): boolean {
