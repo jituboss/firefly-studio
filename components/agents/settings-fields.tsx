@@ -201,6 +201,66 @@ export function SettingsFields({
       </details>
 
       <details className="text-sm">
+        <summary className="text-muted-foreground min-h-10 cursor-pointer py-2">
+          Balance corrections
+        </summary>
+        <div className="space-y-4 pt-2">
+          <p className="text-muted-foreground text-xs">
+            How <span className="font-medium">adjust</span> books the gap when a statement and
+            Firefly disagree. Always two steps: the agent drafts, then confirms. Studio never
+            creates accounts.
+          </p>
+          <div className="space-y-1.5 sm:max-w-xs">
+            <Label htmlFor={id('adjustMode')}>Book corrections as</Label>
+            <select
+              id={id('adjustMode')}
+              name="adjustMode"
+              defaultValue={settings.adjustMode}
+              className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-xl border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <option value="reconcile">Firefly reconciliation (asset accounts)</option>
+              <option value="plug">Deposit / withdrawal against my own accounts</option>
+            </select>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={id('adjustUpSource')}>Balance goes up: deposit from</Label>
+              <Input
+                id={id('adjustUpSource')}
+                name="adjustUpSource"
+                maxLength={100}
+                placeholder="A revenue account"
+                defaultValue={settings.adjustUpSource ?? ''}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={id('adjustDownDestination')}>Balance goes down: withdraw to</Label>
+              <Input
+                id={id('adjustDownDestination')}
+                name="adjustDownDestination"
+                maxLength={100}
+                placeholder="An expense account"
+                defaultValue={settings.adjustDownDestination ?? ''}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={id('adjustCategory')}>Category</Label>
+              <Input
+                id={id('adjustCategory')}
+                name="adjustCategory"
+                maxLength={100}
+                defaultValue={settings.adjustCategory}
+              />
+            </div>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            Both accounts must already exist in Firefly. Corrections never get a budget. For a card
+            or loan, the agent states what is owed and Studio picks the direction.
+          </p>
+        </div>
+      </details>
+
+      <details className="text-sm">
         <summary className="text-muted-foreground min-h-10 cursor-pointer py-2">Advanced</summary>
         <div className="space-y-1.5 pt-2 sm:max-w-xs">
           <Label htmlFor={id('rate')}>Requests per minute</Label>

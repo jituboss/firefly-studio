@@ -33,6 +33,14 @@ export const SCOPE_INFO: Record<Scope, { label: string; description: string }> =
 
 export interface AgentSettings extends AlertThresholds {
   scopes: Scope[];
+  /** How `adjust` books a balance correction: Firefly's reconciliation account, or two fixed "plug" accounts. */
+  adjustMode: 'reconcile' | 'plug';
+  /** `plug` mode, balance should go up: a deposit from this revenue account. */
+  adjustUpSource: string | null;
+  /** `plug` mode, balance should go down: a withdrawal to this expense account. */
+  adjustDownDestination: string | null;
+  /** Category on a correction (never a budget). */
+  adjustCategory: string;
   /** Card (or loan) name → day of the month its payment is due. Read by `alerts`. */
   cardDueDays: Record<string, number>;
   /** Days after recording during which an entry can still be revised or undone. */
@@ -52,6 +60,10 @@ export interface AgentSettings extends AlertThresholds {
 export const AGENT_DEFAULTS: AgentSettings = {
   ...ALERT_DEFAULTS,
   cardDueDays: {},
+  adjustMode: 'reconcile',
+  adjustUpSource: null,
+  adjustDownDestination: null,
+  adjustCategory: 'Reconciliation',
   scopes: ['capture'],
   windowDays: 7,
   amountCeiling: null,
@@ -89,6 +101,11 @@ export function alertSettingsOf(s: Record<string, unknown>): AlertThresholds {
     bigAmount: amountOr(s.bigAmount, ALERT_DEFAULTS.bigAmount),
   };
 }
+
+const AGENT_DEFAULTS_CATEGORY = 'Reconciliation';
+
+const nameOrNull = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : null;
 
 function dueDaysOf(raw: unknown): Record<string, number> {
   const out: Record<string, number> = {};
@@ -140,6 +157,10 @@ export function agentSettingsOf(raw: Record<string, unknown> | null | undefined)
   return {
     ...alertSettingsOf(s),
     cardDueDays: dueDaysOf(s.cardDueDays),
+    adjustMode: s.adjustMode === 'plug' ? 'plug' : 'reconcile',
+    adjustUpSource: nameOrNull(s.adjustUpSource),
+    adjustDownDestination: nameOrNull(s.adjustDownDestination),
+    adjustCategory: nameOrNull(s.adjustCategory) ?? AGENT_DEFAULTS_CATEGORY,
     scopes: [...scopes],
     windowDays,
     amountCeiling:

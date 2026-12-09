@@ -11,7 +11,9 @@ import { bindNoteAccount, parseNote } from '@/lib/agent/notes';
 import { toRead, type StructuredEntry } from '@/lib/agent/structured';
 import { describe, summaryOf } from '@/lib/agent/summary';
 import type { ToolInput } from '@/lib/agent/tools';
+import { matchDuplicate, type DuplicateHit, type LedgerRow } from '@/lib/agent/dedupe';
 import type { AgentContext } from '../context';
+import { accountAfter, ownAccountOf } from '../account-after';
 import { createDraft, spendDraft } from '../drafts';
 import { findEntryByGroup, rememberEntry } from '../entries';
 import { done, entryRef } from './shared';
@@ -38,7 +40,20 @@ function plainReason(reason: string): string {
     : reason;
 }
 
-export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
+export interface RecordOptions {
+  /** The row's position in a batch: keeps each booking's external id distinct. */
+  index?: number;
+  /** Replaces the ledger look-up for an existing entry (a batch matches against one snapshot). */
+  dedupe?: (candidate: Candidate) => Promise<DuplicateHit | null>;
+  /** Add `data.account_after`. Default true. */
+  balance?: boolean;
+}
+
+export async function record(
+  ctx: AgentContext,
+  input: ToolInput<'record'>,
+  opts: RecordOptions = {},
+) {
   const ledger = await ctx.ledger();
 
   if (input.confirm_token) {
@@ -54,7 +69,7 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
       );
     }
     const candidate = spent.payload.candidate as unknown as Candidate;
-    return book(ctx, candidate, [], []);
+    return book(ctx, candidate, [], [], opts);
   }
 
   if (!!input.text === !!input.entry) {
@@ -242,15 +257,30 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
 
   // Duplicates: the same entry already in the ledger (unless told it is intended).
   if (!input.allow_duplicate) {
-    const dupe =
-      (candidate.externalRef && (await ledger.hasExternalId(`trx:${candidate.externalRef}`))) ||
-      (await ledger.findDuplicate(candidate));
-    if (dupe) {
+    let hit: DuplicateHit | null = null;
+    let sameRef = false;
+    if (candidate.externalRef && (await ledger.hasExternalId(`trx:${candidate.externalRef}`))) {
+      sameRef = true;
+    } else if (opts.dedupe) {
+      hit = await opts.dedupe(candidate);
+    } else {
+      hit = matchDuplicate(await ledgerRows(ledger, candidate.date), {
+        amount: candidate.amount,
+        description: candidate.description,
+        source: candidate.source,
+        destination: candidate.destination,
+      });
+    }
+    if (sameRef || hit) {
       return done(
         {
           status: 'duplicate',
           message: `Not booked again: ${describe(candidate)} is already in the ledger. Send \`allow_duplicate: true\` if it is a separate payment.`,
-          reasons: ['The same amount, day and payee or accounts are already booked.'],
+          reasons: [
+            sameRef
+              ? 'The same provider reference is already booked.'
+              : `Matches an entry already booked: ${hit!.why}.`,
+          ],
         },
         trace,
       );
@@ -296,7 +326,7 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
     );
   }
 
-  return book(ctx, candidate, notes, trace);
+  return book(ctx, candidate, notes, trace, opts);
 }
 
 async function book(
@@ -304,11 +334,12 @@ async function book(
   candidate: Candidate,
   notes: string[],
   trace: TraceStep[],
+  opts: RecordOptions = {},
 ): Promise<ReturnType<typeof done>> {
   const ledger = await ctx.ledger();
   const policy = policyOf({ sourceTag: ctx.settings.sourceTag });
   const booked = await ledger.create(candidate, {
-    externalId: `agent:${ctx.callId}`,
+    externalId: `agent:${ctx.callId}${opts.index === undefined ? '' : `:${opts.index}`}`,
     applyRules: policy.applyRules,
     note: `Recorded by the agent “${ctx.label}” via Firefly Studio`,
   });
@@ -321,6 +352,17 @@ async function book(
   });
   const row = await findEntryByGroup(ctx.sourceId, booked.groupId);
   const flagged = candidate.tags.includes(policy.needsReviewTag);
+  const after =
+    opts.balance === false
+      ? null
+      : await accountAfter(
+          ctx,
+          ownAccountOf({
+            type: candidate.type,
+            source: candidate.source,
+            destination: candidate.destination,
+          }),
+        );
   const body: EnvelopeBody = {
     status: flagged ? 'needs_review' : 'booked',
     message: flagged
@@ -328,6 +370,21 @@ async function book(
       : `Booked ${describe(candidate)}.`,
     ...(row ? { entry: entryRef(row, summaryOf(candidate)) } : {}),
     ...(flagged || notes.length ? { reasons: [...notes, ...reasonsOf(trace)].slice(0, 6) } : {}),
+    ...(after ? { data: { account_after: after } } : {}),
   };
   return done(body, trace);
+}
+
+/** What is booked on a day, as the duplicate matcher reads it. */
+export async function ledgerRows(
+  ledger: Awaited<ReturnType<AgentContext['ledger']>>,
+  date: string,
+): Promise<LedgerRow[]> {
+  return (await ledger.rowsOn(date)).map((row, i) => ({
+    id: row.transaction_journal_id ?? `${date}#${i}`,
+    amount: row.amount,
+    description: row.description,
+    source_name: row.source_name,
+    destination_name: row.destination_name,
+  }));
 }

@@ -89,6 +89,10 @@ function settingsFrom(formData: FormData): { settings: AgentSettings } | { error
       perMinute,
       defaultAccount: text(formData, 'defaultAccount') || null,
       sourceTag: text(formData, 'sourceTag') || undefined,
+      adjustMode: text(formData, 'adjustMode') === 'plug' ? 'plug' : 'reconcile',
+      adjustUpSource: text(formData, 'adjustUpSource') || null,
+      adjustDownDestination: text(formData, 'adjustDownDestination') || null,
+      adjustCategory: text(formData, 'adjustCategory') || undefined,
     }),
   };
 }

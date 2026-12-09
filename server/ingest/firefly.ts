@@ -28,6 +28,7 @@ interface GroupResponse {
 }
 
 interface SplitRow {
+  transaction_journal_id?: string;
   amount: string;
   description: string;
   source_name: string | null;
@@ -233,6 +234,15 @@ export class Ledger {
       split.foreign_currency_code = c.foreignCurrency;
     }
     return split;
+  }
+
+  /** What is booked on a day (for the duplicate checks that need the rows themselves). */
+  async rowsOn(date: string): Promise<SplitRow[]> {
+    try {
+      return await this.onDay(date, 0);
+    } catch {
+      return [];
+    }
   }
 
   /** Same day, same amount, and the same description or the same pair of accounts. */

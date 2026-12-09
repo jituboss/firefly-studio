@@ -250,10 +250,9 @@ export const searchTransactions = (query: string, page = 1) =>
   });
 
 export const searchAccounts = (query: string) =>
-  fireflyGetSafe<{ data: Array<{ id: string; name: string; type: string }> }>(
-    `/v1/search/accounts${qs({ query, field: 'all', limit: 15 })}`,
-    { data: [] },
-  );
+  fireflyGetSafe<{
+    data: Array<{ id: string; attributes: { name: string; type: string } }>;
+  }>(`/v1/search/accounts${qs({ query, field: 'all', limit: 15 })}`, { data: [] });
 
 // --- secondary widgets ------------------------------------------------------
 

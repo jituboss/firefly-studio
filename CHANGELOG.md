@@ -10,6 +10,31 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-09
+
+**Agents can write everything, too.** Balance corrections work without Firefly's reconciliation account, a
+statement can be recorded in one call, and every write tells the agent the balance it left behind. Additive
+within `/v1`; no migration; the MCP endpoint keeps working.
+
+### Added
+
+- **`adjust` plug mode.** The owner can choose, per agent, to book a balance correction as a deposit from a
+  revenue account (balance goes up) or a withdrawal to an expense account (goes down), instead of Firefly's
+  reconciliation account. Works for cards and loans: the agent states what is owed and Studio picks the
+  direction. The category defaults to “Reconciliation” and never gets a budget. Accounts are never created:
+  a missing setting or account is refused with a clear reason. The draft → `confirm_token` flow is unchanged.
+  New settings under Capture → Agents → Balance corrections.
+- **`record_many`.** Up to 50 structured entries in one call, each through the same pipeline and gates as
+  `record`, with its own status. Rows already in the ledger are skipped and say what they matched; one
+  idempotency key replays the whole batch.
+- **`account_after`.** `record`, `record_many`, `revise`, `undo` and `adjust` return the account's balance
+  after the write (`{account, kind, balance, currency, owed?}`).
+
+### Changed
+
+- Duplicate detection for `record` now also compares the accounts (same day, same amount and the same
+  accounts), and each existing entry can be matched only once.
+
 ## [0.19.0] - 2026-12-09
 
 **Agents can now read everything.** The Agents API grows from "record and correct" to a complete read side, so an

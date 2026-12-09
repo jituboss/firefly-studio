@@ -9,6 +9,7 @@ import { resolveAccount } from '@/lib/ingest/pipeline';
 import { Decimal } from '@/lib/money';
 import { loadCompiledMappings } from '@/server/ingest/mappings';
 import type { AgentContext } from '../context';
+import { accountAfter, ownAccountOf } from '../account-after';
 import { findEntry, updateEntry, type AgentEntryRow } from '../entries';
 import { canonical, done, entryRef, summaryFromSplit } from './shared';
 
@@ -195,10 +196,12 @@ export async function revise(ctx: AgentContext, input: ToolInput<'revise'>) {
   const after = await ledger.getGroup(entry.groupId);
   const summary = after?.splits[0] ? summaryFromSplit(after.splits[0]) : undefined;
   await updateEntry(entry.id, { summary, revised: true });
+  const balance = summary ? await accountAfter(ctx, ownAccountOf(summary)) : null;
   return done({
     status: 'booked',
     message: `Updated ${plan.changed.join(', ')}.`,
     entry: entryRef(entry, summary),
+    ...(balance ? { data: { account_after: balance } } : {}),
   });
 }
 
@@ -234,7 +237,10 @@ export async function undo(ctx: AgentContext, input: ToolInput<'undo'>) {
 
   await ledger.deleteGroup(entry.groupId);
   await updateEntry(entry.id, { state: 'undone' });
+  const balance = await accountAfter(ctx, ownAccountOf(summary));
   return done(
-    ok(`Undone: removed ${line}.`, undefined, { entry: entryRef({ ...entry, state: 'undone' }) }),
+    ok(`Undone: removed ${line}.`, balance ? { account_after: balance } : undefined, {
+      entry: entryRef({ ...entry, state: 'undone' }),
+    }),
   );
 }

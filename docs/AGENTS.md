@@ -29,7 +29,8 @@ Other per-agent settings: **main account** (used when an entry names none), **as
 more than** an amount (the entry waits for a confirming call), **change window** in days (default 7),
 **plain notes** (accept casual text like “lunch 500 at Kimbap”; off by default so bank-message
 parsing is not loosened), a requests-per-minute limit, and the tag put on everything it books. The
-**daily money check** section holds the alert thresholds and the card payment days.
+**daily money check** section holds the alert thresholds and the card payment days; **balance
+corrections** holds how `adjust` books a gap (see _Balance corrections_).
 
 ### Accounts, nicknames and transfers
 
@@ -73,6 +74,7 @@ also answer `GET` with a query string.
 | `me`            | none    | who the token is, what it may do, whether Firefly is connected                                   |
 | `vocabulary`    | read    | the account, category, budget, payee and currency names that exist                               |
 | `record`        | capture | record from `text` or a structured `entry`; `dry_run`, `allow_duplicate`, `confirm_token`        |
+| `record_many`   | capture | up to 50 structured `entries` at once (a statement); skips rows already booked; `dry_run`        |
 | `revise`        | entries | change an entry this agent recorded (amount, date, payee, account, category, budget, tags, note) |
 | `undo`          | entries | remove an entry this agent recorded                                                              |
 | `list`          | read    | transactions in a period, with filters, a sort and totals; `scope: "mine"` lists its own entries |
@@ -170,6 +172,44 @@ overridden per call (`bills_days`, `card_days`, `budget_spent_percent`, `budget_
 `unusual_multiple`, `unusual_floor`, `big_amount`). The card payment days are written on the agent
 as `Gold Card: 15`, one card per line; a card without a day is never reported as due.
 
+### Several at once
+
+`record_many` takes `entries` (1 to 50, each shaped like `record`'s `entry`). Every row goes through the
+same pipeline, mappings, ceiling and gates as `record`, and gets its own status in `data.results[]`
+(`booked`, `needs_review`, `duplicate`, `refused`, or `ok` for a dry run); `data.counts` totals them.
+Rows that are booked stay booked if a later one fails. With `skip_existing` (the default) a row that is
+already in the ledger — same day and amount, and the same description or the same accounts — is skipped and
+says what it matched; each existing entry absorbs one row, so two identical payments are not both lost
+when only one is booked. Checking is against the ledger as it was before the batch. One `Idempotency-Key`
+replays the whole batch result. The overall `status` is `booked` if anything was booked, `needs_review` if any
+row needs the owner or a confirming call, and `duplicate` when everything was already there.
+
+### Balance after a write
+
+`record`, `record_many`, `revise`, `undo` and `adjust` return `data.account_after`:
+`{account, kind: "asset" | "liability", balance, currency, owed?}` — the account's balance right after the
+write (for a card or loan, `balance` is Firefly's signed number and `owed` is what is owed, positive). An
+agent that mirrors balances can update without a second call. It is left out if the balance cannot be read.
+
+### Balance corrections
+
+`adjust` is always two calls: the first only works out and describes the correction (the gap, the
+direction and the resulting balance); a second call with the `confirm_token` (single use, 15 minutes)
+books it. The owner picks how, on the agent:
+
+- **reconcile** (default) — Firefly's own reconciliation holding account, for asset accounts. Needs
+  Firefly to have created that account once.
+- **plug** — a **deposit** from a revenue account when the balance has to go up, a **withdrawal** to an
+  expense account when it has to go down. The two accounts, and the category (default “Reconciliation”,
+  never a budget), are settings on the agent. Both accounts must already exist: Studio never creates
+  accounts, and refuses with `not_allowed` (setting missing) or `unknown_account` (not found) rather than
+  guess. Plug mode also works for cards and loans.
+
+For a card or loan, `balance` is **what is owed**, as a positive number (0 if nothing is owed). Studio maps
+it to the right direction: owing more is a withdrawal (the liability is the source), owing less is a deposit
+(the liability is the destination). The draft states it in words (“…so it owes 4900.00”). If the balance
+moves between the draft and the confirmation, nothing is booked (`draft_stale`).
+
 ### One answer shape
 
 ```json
@@ -221,6 +261,6 @@ through the same dispatcher, so the answers are identical.
   (see _Accounts, nicknames and transfers_).
 - A model is not used for agent text; `record` reads bank-message text with the packs' templates,
   plain notes with plain rules, and structured entries as given.
-- `adjust` needs Firefly's own reconciliation holding account for the account. Firefly's API cannot
-  create it: reconcile the account once in Firefly, after which corrections work.
+- In `reconcile` mode, `adjust` needs Firefly's own reconciliation holding account for the account.
+  Firefly's API cannot create it: reconcile the account once in Firefly, or use `plug` mode.
 - The amount ceiling compares the number as written, in the entry's own currency.

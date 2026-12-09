@@ -35,6 +35,7 @@ export const TOOL_NAMES = [
   'me',
   'vocabulary',
   'record',
+  'record_many',
   'revise',
   'undo',
   'list',
@@ -103,6 +104,22 @@ export const schemas = {
       .max(200)
       .optional()
       .describe('From a `requires_confirmation` answer: book that entry now.'),
+  }),
+
+  record_many: z.object({
+    entries: z
+      .array(entrySchema)
+      .min(1)
+      .max(50)
+      .describe(
+        'Up to 50 structured entries, for example the rows read from a statement or receipt.',
+      ),
+    skip_existing: flag
+      .default(true)
+      .describe(
+        'Skip a row that is already booked: the same day and amount with the same description or the same accounts. Each existing entry matches one row, so two identical payments are not both skipped when only one is booked.',
+      ),
+    dry_run: flag.optional().describe('Say what each row would do, without booking.'),
   }),
 
   revise: z.object({
@@ -275,6 +292,15 @@ export const TOOLS: readonly ToolDef[] = [
     title: 'Record a transaction',
     description:
       'Record money that moved. Send `text` (read by Studio, like a bank message) or a structured `entry`. Studio applies the owner’s rules and never invents accounts. Answers with what happened in one sentence; never asks a question back.',
+    scope: 'capture',
+    mutates: true,
+    get: false,
+  },
+  {
+    name: 'record_many',
+    title: 'Record several transactions',
+    description:
+      'Record up to 50 structured entries at once (a statement or receipt). Each row goes through the same rules and gates as `record`; rows already booked are skipped and said so. Booked rows stay booked if another fails; every row has its own status.',
     scope: 'capture',
     mutates: true,
     get: false,
