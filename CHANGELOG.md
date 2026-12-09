@@ -10,6 +10,15 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-09
+
+**Capture shows up in the phone's More menu.** Upgrading from 0.17.0 needs no action.
+
+### Fixed
+
+- The mobile More sheet had no Capture entry (only the sidebar did), so on a phone it was reachable only by typing
+  `/capture`.
+
 ## [0.17.0] - 2026-12-09
 
 **Capture: bank texts, turned into Firefly transactions.** A phone forwards each SMS to Firefly Studio, which reads it,
