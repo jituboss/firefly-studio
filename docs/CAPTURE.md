@@ -7,6 +7,9 @@ and books it. Anything it is unsure about waits in the Capture inbox instead of 
 Email alerts and statement upload are planned: they are the same pipeline with a different front
 door (`ingest_sources.kind`).
 
+Programs and AI assistants are **not** Capture sources: they connect under the **Agents** tab (`docs/AGENTS.md`) with their own
+tokens. They do use the rules and account mappings you keep here, read-only.
+
 ## How a message is handled
 
 1. **Stored** — the raw text is sealed (AES-GCM) and deleted after `CAPTURE_RETENTION_DAYS` (90).

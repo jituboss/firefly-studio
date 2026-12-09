@@ -33,7 +33,8 @@ export default async function SourcesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground max-w-prose text-sm">
           A source is one door into your ledger — a phone forwarding bank texts. Each has its own
-          private token, so you can switch one off without touching the others.
+          private token, so you can switch one off without touching the others. AI assistants
+          connect under Agents instead.
         </p>
         {demo ? null : (
           <Button asChild>

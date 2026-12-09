@@ -13,7 +13,7 @@ import { classifyPair, findPair, readWithTemplates } from './packs';
 import type { Pack } from './packs/types';
 import { resolveCategory } from './categories';
 import { normaliseAmount } from './amount';
-import { settleDate, toIso, type Ymd } from './dates';
+import { fromIso, settleDate, toIso, type Ymd } from './dates';
 import { classify, safeRegex } from './filters';
 import { budgetFor, matchKnown, normName } from './canon';
 import type { CompiledMappings } from './mappings';
@@ -39,6 +39,21 @@ export interface PipelineContext {
   primaryCurrency: string;
   /** The language model, or undefined when none is configured. Returns what it read, or null. */
   extract?: (text: string) => Promise<Extracted | null>;
+  /**
+   * Something that already knows what the transaction is (an agent's structured entry, a plain
+   * note a deterministic reader understood). It replaces the "is it a transaction" filter and the
+   * reading step — and nothing after them: accounts, the user's rules, payee, category, budget
+   * and every gate still apply.
+   */
+  preRead?: {
+    read: Extracted;
+    /** What the user's rules are matched against, instead of the stored text. */
+    body: string;
+    /** A budget the sender named. Used only if it exists; otherwise the category's budget stands. */
+    budget?: string | null;
+    /** Label for the trace and the message's `parser`, e.g. `agent`. */
+    parser: string;
+  };
 }
 
 /** Card networks are global; bank-specific card words come from the pack. */
@@ -234,21 +249,30 @@ function categoryByDescription(
 export async function runPipeline(text: string, ctx: PipelineContext): Promise<PipelineOutcome> {
   const trace: TraceStep[] = [];
   const { policy, mappings, directory } = ctx;
-  const body = text.replace(/ /g, ' ').trim();
+  const body = (ctx.preRead?.body ?? text).replace(/ /g, ' ').trim();
 
-  // 1 ── is it a transaction at all?
-  const skip = classify(body, mappings.ignore, ctx.packs);
+  // 1 ── is it a transaction at all? (Not asked of a sender that has already said what it is.)
+  const skip = ctx.preRead ? null : classify(body, mappings.ignore, ctx.packs);
   if (skip) {
     step(trace, 'filter', 'skip', skip.reason);
     return { kind: 'skip', reason: skip.reason, code: skip.code, trace };
   }
-  step(trace, 'filter', 'pass', 'Looks like a transaction');
+  step(
+    trace,
+    'filter',
+    'pass',
+    ctx.preRead ? 'Sent as a structured entry' : 'Looks like a transaction',
+  );
 
-  // 2 ── read it: a template if one fits, the model if not
+  // 2 ── read it: what the sender said, else a template if one fits, else the model
   let read: Extracted | null = null;
   let parser: string | null = null;
-  const templated = readWithTemplates(body, ctx.packs);
-  if (templated) {
+  const templated = ctx.preRead ? null : readWithTemplates(body, ctx.packs);
+  if (ctx.preRead) {
+    read = ctx.preRead.read;
+    parser = ctx.preRead.parser;
+    step(trace, 'template', 'pass', 'Read as given', summarise(read));
+  } else if (templated) {
     read = templated.data;
     parser = `template:${templated.id}`;
     step(
@@ -305,7 +329,12 @@ export async function runPipeline(text: string, ctx: PipelineContext): Promise<P
   }
   const type: TxType = read.type ?? inferType(body);
   const currency = (read.currency ?? ctx.primaryCurrency).toUpperCase();
-  const settled = settleDate(body, read.date, ctx.today);
+  // A date the sender states is taken as it is (back-dating a note is the point); a date the
+  // reader guessed from a message is only trusted when it is close to today.
+  const stated = ctx.preRead ? fromIso(read.date) : null;
+  const settled: ReturnType<typeof settleDate> = stated
+    ? { date: toIso(stated), why: 'extracted' }
+    : settleDate(body, read.date, ctx.today);
   step(
     trace,
     'date',
@@ -356,6 +385,17 @@ export async function runPipeline(text: string, ctx: PipelineContext): Promise<P
       return own.name;
     }
     const label = read!.accountRef ?? read!.accountHint ?? 'the account in this message';
+    // A sender that named no account at all means "the usual one": that is a choice, not a guess.
+    if (ctx.preRead && !read!.accountRef && !read!.accountHint && policy.defaultAccount) {
+      step(
+        trace,
+        'accounts',
+        'pass',
+        `Your main account: ${policy.defaultAccount}`,
+        'none was named',
+      );
+      return policy.defaultAccount;
+    }
     if (policy.defaultAccount) {
       step(
         trace,
@@ -520,7 +560,12 @@ export async function runPipeline(text: string, ctx: PipelineContext): Promise<P
   else step(trace, 'category', 'info', 'Category: none', choice.why);
   if (isTravel && c.destination) addTag(c.tags, c.destination);
 
-  const wantedBudget = budgetFor(c.category, c.type, mappings.categoryBudget);
+  const namedBudget = ctx.preRead?.budget
+    ? ([...(directory?.budget ?? [])].find(
+        (name) => name.toLowerCase() === ctx.preRead!.budget!.toLowerCase(),
+      ) ?? null)
+    : null;
+  const wantedBudget = namedBudget ?? budgetFor(c.category, c.type, mappings.categoryBudget);
   if (wantedBudget && directory && !directory.budget.has(wantedBudget)) {
     step(
       trace,

@@ -10,6 +10,23 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-09
+
+**Agents: a general API so other AI agents can record, correct and read your money.** One migration adds three tables;
+nothing existing changes, and Capture is untouched.
+
+### Added
+
+- **Agents** (Capture → Agents, `/capture/agents`): connect an assistant or script with its own token (shown once; an existing token can be adopted),
+  per-agent scopes (record, correct its own entries, read, balance corrections), an optional amount ceiling, a change
+  window, a requests-per-minute limit, a pause switch, rotate/revoke, "send a test", and a log of every call with how
+  Studio read it.
+- **The agent API** (`/api/agent/v1`): `me`, `vocabulary`, `record`, `revise`, `undo`, `list`, `report`, `adjust`, one
+  answer shape for all of them, `Idempotency-Key`, generated `openapi.json` and tool manifest, and the same tools over
+  MCP at `/api/mcp` (the only address the Agents page gives out). See `docs/AGENTS.md`.
+- Agents use the rules and account mappings from Capture (read-only) and pass through the same gates.
+- A structured/pre-read entry path in the Capture pipeline (`preRead`) that skips reading but not policy.
+
 ## [0.17.1] - 2026-12-09
 
 **Capture shows up in the phone's More menu.** Upgrading from 0.17.0 needs no action.

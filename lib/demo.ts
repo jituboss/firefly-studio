@@ -53,6 +53,13 @@ export const DEMO_CAPABILITIES = {
    */
   capture: false,
 
+  /**
+   * Refused. Agents mint bearer tokens that can book and change entries in this ledger from
+   * outside the browser. On an account whose password is published, that would let a stranger
+   * leave a working write-token behind for everyone who comes after.
+   */
+  agents: false,
+
   /** ALLOWED. This is the demo: transactions, budgets, rules, tags, reports. */
   ledgerWrites: true,
 
@@ -77,6 +84,8 @@ export const DEMO_REFUSAL: Record<
     'The demo account cannot be deleted — everyone shares it. Create your own account if you want one you can remove.',
   elevateSession:
     'The demo cannot unlock destructive operations. Create your own account to use them.',
+  agents:
+    'Agents get their own access token to this ledger, which the shared demo does not hand out. Create your own account to connect one.',
   capture:
     'Connecting a phone or a language model is switched off in the shared demo. The Playground and rules work here — create your own account to connect a phone.',
 };

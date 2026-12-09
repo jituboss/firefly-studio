@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Cpu, FlaskConical, Inbox, ListChecks, Smartphone } from 'lucide-react';
+import { Bot, Cpu, FlaskConical, Inbox, ListChecks, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const TABS = [
@@ -12,6 +12,7 @@ const TABS = [
   { href: '/capture/rules', label: 'Rules', icon: ListChecks },
   { href: '/capture/model', label: 'Model', icon: Cpu },
   { href: '/capture/playground', label: 'Playground', icon: FlaskConical },
+  { href: '/capture/agents', label: 'Agents', icon: Bot },
 ] as const;
 
 /** The section's tab bar. Scrolls on a phone instead of wrapping into a second row. */

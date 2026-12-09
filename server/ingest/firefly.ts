@@ -4,6 +4,7 @@ import { invalidateTags } from '@/server/firefly/cache';
 import { getConnectionToken } from '@/server/connections';
 import { addDaysYmd, fromIso, toIso } from '@/lib/ingest/dates';
 import { Decimal } from '@/lib/money';
+import type { SplitLike } from '@/lib/agent/patch-plan';
 import type { Candidate, Directory } from '@/lib/ingest/types';
 
 /**
@@ -54,7 +55,11 @@ export class Ledger {
     return credentials ? new Ledger(connectionId, credentials.baseUrl, credentials.token) : null;
   }
 
-  private call<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+  private call<T>(
+    path: string,
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
+    body?: unknown,
+  ): Promise<T> {
     return callFirefly<T>({ baseUrl: this.baseUrl, token: this.token, path, method, body });
   }
 
@@ -279,6 +284,56 @@ export class Ledger {
       'charts',
     ]);
     return { groupId: result.data.id };
+  }
+
+  /** One transaction group, as Firefly has it. null when it does not exist (deleted behind our back). */
+  async getGroup(id: string): Promise<{
+    id: string;
+    title: string | null;
+    splits: SplitLike[];
+  } | null> {
+    try {
+      const result = await this.call<{
+        data: { id: string; attributes: { group_title: string | null; transactions: SplitLike[] } };
+      }>(`/v1/transactions/${encodeURIComponent(id)}`);
+      return {
+        id: result.data.id,
+        title: result.data.attributes.group_title,
+        splits: result.data.attributes.transactions,
+      };
+    } catch (error) {
+      if (error instanceof FireflyRequestError && error.code === 'not_found') return null;
+      throw error;
+    }
+  }
+
+  /** Run the writes of a revision plan in order, then drop what the ledger cached. */
+  async writeSteps(groupId: string, steps: Record<string, unknown>[]): Promise<void> {
+    for (const step of steps) {
+      await this.call(`/v1/transactions/${encodeURIComponent(groupId)}`, 'PUT', step);
+    }
+    this.forgetDirectory();
+    await this.forget();
+  }
+
+  async deleteGroup(id: string): Promise<void> {
+    await this.call(`/v1/transactions/${encodeURIComponent(id)}`, 'DELETE');
+    await this.forget();
+  }
+
+  /** The id of a liability account by name, for booking to it without creating a payee. */
+  liabilityIdByName(name: string): Promise<string | null> {
+    return this.liabilityId(name);
+  }
+
+  private forget(): Promise<void> {
+    return invalidateTags(this.connectionId, [
+      'transactions',
+      'accounts',
+      'summary',
+      'insight',
+      'charts',
+    ]);
   }
 
   create(

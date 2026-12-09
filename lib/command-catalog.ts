@@ -128,6 +128,13 @@ export const COMMANDS: readonly CommandEntry[] = [
     group: 'Pages',
     keywords: 'sms webhook import bank messages shortcut',
   },
+  {
+    id: 'agents',
+    label: 'Agents',
+    href: '/capture/agents',
+    group: 'Pages',
+    keywords: 'ai assistant api token mcp connect bot automation',
+  },
   { id: 'tags', label: 'Tags', href: '/tags', group: 'Pages' },
   { id: 'currencies', label: 'Currencies', href: '/currencies', group: 'Pages', keywords: 'money' },
   {

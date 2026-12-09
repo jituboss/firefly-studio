@@ -16,7 +16,7 @@ export default async function CaptureLayout({ children }: { children: React.Reac
         <h1 className="text-2xl font-semibold tracking-tight">Capture</h1>
         <p className="text-muted-foreground max-w-prose text-sm">
           Bank texts, wallet receipts and — soon — email alerts and statements, turned into Firefly
-          transactions the moment they arrive.
+          transactions the moment they arrive. AI agents can record through the same rules.
         </p>
       </header>
       {demo ? (

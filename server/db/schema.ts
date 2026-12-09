@@ -669,6 +669,138 @@ export const ingestMessages = pgTable(
   ],
 );
 
+// ---------------------------------------------------------------------------
+// Agents — a general API so other programs can record, correct and query money
+// (docs/AGENTS.md). Deliberately separate from Capture: an agent is not an inbox source, has
+// its own tokens and its own tables, and never shows up in Capture's pages. Like Capture, none
+// of this is financial data — Firefly stays the system of record; these rows remember who
+// created what, and what was asked.
+// ---------------------------------------------------------------------------
+
+/** One connected agent: a name, a token (stored hashed), what it may do, and the Firefly it acts on. */
+export const agentSources = pgTable(
+  'agent_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => fireflyConnections.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    /** SHA-256 of the bearer token. The token itself is shown once and never stored. */
+    tokenHash: text('token_hash').notNull(),
+    tokenHint: text('token_hint').notNull(),
+    /** active | paused. Paused is the kill switch: every call is refused until it is switched back. */
+    status: text('status').notNull().default('active'),
+    /** Scopes, window, ceiling, plain notes, rate limit, default account (see lib/agent/scopes.ts). */
+    settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('agent_sources_token_idx').on(table.tokenHash),
+    index('agent_sources_user_idx').on(table.userId),
+  ],
+);
+
+/** What each agent created in Firefly, so only that agent can revise or undo it. */
+export const agentEntries = pgTable(
+  'agent_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => agentSources.id, { onDelete: 'cascade' }),
+    /** The call that created it, for the trace. */
+    callId: uuid('call_id'),
+    /** Firefly's transaction group id. */
+    groupId: text('group_id').notNull(),
+    /** `record` | `adjust`. */
+    kind: text('kind').notNull().default('record'),
+    summary: jsonb('summary').$type<Record<string, unknown>>().notNull(),
+    /** active → undone (the agent took it back) | gone (deleted in Firefly behind our back). */
+    state: text('state').notNull().default('active'),
+    revisions: integer('revisions').notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    index('agent_entries_source_created_idx').on(table.sourceId, table.createdAt),
+    uniqueIndex('agent_entries_source_group_idx').on(table.sourceId, table.groupId),
+  ],
+);
+
+/**
+ * Every call an agent made: the audit trail the Agents page shows, and the store behind
+ * `Idempotency-Key` (the same key and body replays the first answer; a different body is a
+ * conflict). A row is written when the call starts, so two identical calls racing cannot both run.
+ * The request text is not kept — only what Studio answered.
+ */
+export const agentCalls = pgTable(
+  'agent_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => agentSources.id, { onDelete: 'cascade' }),
+    tool: text('tool').notNull(),
+    idempotencyKey: text('idempotency_key'),
+    /** SHA-256 of the canonical input, to tell a replay from a different request under one key. */
+    requestHash: text('request_hash').notNull(),
+    /** `running` until it finishes, then the envelope status. */
+    status: text('status').notNull().default('running'),
+    errorCode: text('error_code'),
+    httpStatus: integer('http_status'),
+    message: text('message'),
+    envelope: jsonb('envelope').$type<Record<string, unknown>>(),
+    /** How Studio read it, step by step (the same trace Capture shows). */
+    trace: jsonb('trace').$type<Record<string, unknown>[]>(),
+    /** `rest` | `mcp`. */
+    via: text('via').notNull().default('rest'),
+    durationMs: integer('duration_ms'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('agent_calls_source_created_idx').on(table.sourceId, table.createdAt),
+    index('agent_calls_user_created_idx').on(table.userId, table.createdAt),
+    uniqueIndex('agent_calls_idempotency_idx')
+      .on(table.sourceId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} is not null`),
+  ],
+);
+
+/**
+ * A step the agent has to confirm: an entry above the source's amount ceiling, or a balance
+ * correction. The token is shown once and stored hashed; it is good for one use, for fifteen minutes.
+ */
+export const agentDrafts = pgTable(
+  'agent_drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sourceId: uuid('source_id')
+      .notNull()
+      .references(() => agentSources.id, { onDelete: 'cascade' }),
+    /** `record` | `adjust`. */
+    kind: text('kind').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('agent_drafts_token_idx').on(table.tokenHash)],
+);
+
 /** The user's capture configuration: account mappings, rules, aliases, ignores, budgets. */
 export const ingestMappings = pgTable(
   'ingest_mappings',

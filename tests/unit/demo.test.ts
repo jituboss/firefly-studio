@@ -17,6 +17,7 @@ describe('demo capabilities', () => {
     expect(isDemoAllowed('deleteAccount')).toBe(false);
     expect(isDemoAllowed('elevateSession')).toBe(false);
     expect(isDemoAllowed('capture')).toBe(false);
+    expect(isDemoAllowed('agents')).toBe(false);
   });
 
   // The whole point of the demo. A finance app that cannot record a

@@ -6,6 +6,7 @@ import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { purgeOldText } from './messages';
 import { processMessage } from './process';
+import { purgeOldCalls } from '@/server/agent/calls';
 
 /**
  * Capture's background loop.
@@ -74,6 +75,8 @@ export async function sweepOnce(): Promise<{
   }
 
   const purged = await purgeOldText(getEnv().CAPTURE_RETENTION_DAYS);
+  // Agents' call log is an audit trail, not an archive.
+  await purgeOldCalls(90).catch(() => 0);
   return { retried: due.length, flushed, unstuck: unstuck.length, purged };
 }
 

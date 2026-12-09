@@ -9,6 +9,7 @@ import {
 import { callFirefly, FireflyRequestError } from './client';
 import { probePrimaryCurrency } from './probe';
 import { cacheGet, cacheSet, invalidateTags, tagsForPath, ttlForPath } from './cache';
+import { forcedConnection } from './connection-context';
 import { FIREFLY_OPERATIONS } from '@/spec/generated/operations';
 
 /**
@@ -62,7 +63,7 @@ const PRIMARY_CURRENCY_TTL_SECONDS = 300;
  * when it turns out to be wrong. Any failure falls back to the stored value:
  * an unreachable instance should not change what a currency is called.
  */
-async function resolvePrimaryCurrency(
+export async function resolvePrimaryCurrency(
   connectionId: string,
   baseUrl: string,
   token: string,
@@ -86,6 +87,9 @@ async function resolvePrimaryCurrency(
 }
 
 export const getActiveConnection = cache(async (): Promise<ActiveConnection | null> => {
+  // An agent call runs against its own source's connection (see connection-context.ts).
+  const forced = forcedConnection();
+  if (forced) return forced;
   const session = await requireSession();
   const connection = await getDefaultConnection(session.user.id);
   if (!connection) return null;
