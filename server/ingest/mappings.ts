@@ -14,7 +14,7 @@ export async function listMappings(userId: string): Promise<Mapping[]> {
     .select()
     .from(ingestMappings)
     .where(eq(ingestMappings.userId, userId))
-    .orderBy(asc(ingestMappings.createdAt));
+    .orderBy(asc(ingestMappings.createdAt), asc(ingestMappings.id));
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind as MappingKind,

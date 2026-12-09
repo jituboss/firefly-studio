@@ -17,8 +17,8 @@ tokens. They do use the rules and account mappings you keep here, read-only.
    skipped, with the reason recorded (`lib/ingest/filters.ts`).
 3. **Read** — the templates of the source's active _packs_ first. A language model is asked
    only when no template fits, and only if the user configured one.
-4. **Resolved** — card/wallet → your account (`account_ref` rules), then your own rules, then
-   payee → category → budget. Nothing is invented: a category or budget is used only if it exists
+4. **Resolved** — card/wallet → your account (`account_ref` rules; see _Account nicknames_
+   below), then your own rules, then payee → category → budget. Nothing is invented: a category or budget is used only if it exists
    in the user's Firefly (or is bound by a rule).
 5. **Gated** — unknown payee → the fallback account + `needs-review` tag; unknown income → the
    black-hole account; no account → inbox. All names are per-source settings.
@@ -63,6 +63,26 @@ it in `packs/index.ts`. Each source chooses its packs (sources created before pa
 Rule kinds: `account_ref`, `rule`, `payee_alias`, `ignore`, `category_budget`, `category`,
 `keyword`, `travel`. Patterns are regexes where noted; nested quantifiers such as `(a+)+` are
 rejected (ReDoS guard) and a user is capped at 3000 rules.
+
+### Account nicknames, transfers and cards
+
+An `account_ref` rule is a nickname for one of your Firefly accounts (`gold` → _Gold Card_). It matches when the text names it, or, for a number, when it ends the masked reference.
+
+- **The most specific nickname wins.** Rules are tried longest first, whatever order they were
+  added or imported in, so `nb visa usd` beats `nb visa` beats `nb`. Equally long ones keep the
+  order they were created in.
+- **An account's own name beats a shorter nickname inside it.** Text that is exactly the name of
+  one of your accounts (`NB Home Loan`) means that account, even if a nickname (`nb`) appears in
+  it. A nickname that is exactly the text still wins, because you wrote it.
+- Whatever resolves is booked under the account's own spelling in Firefly (`mywallet` → `MyWallet`).
+- **A transfer resolves both ends** the same way. If the receiving account is not one of yours,
+  nothing is booked (it is never replaced by the source or a default), and a transfer from an
+  account to itself is refused.
+- **Card → wallet is a deposit.** Money that moves from a credit card (a liability, or an asset
+  Firefly marks as a card) into an asset account such as a wallet or a bank account is a card
+  cash advance or top-up: Firefly books it as a _deposit_ into the asset, with the card as the
+  source. Asset → card stays a transfer, which is how a card payment is recorded. The same rule
+  applies to bank messages and to agents' entries (`settleTransfer` in `lib/ingest/pipeline.ts`).
 
 A **profile** is JSON (`{version:1, name?, packs?, policy?, mappings[]}`): export one from Capture →
 Rules, import it on another instance, or pick it in the _Add a source_ wizard ("My own profile"),

@@ -229,6 +229,9 @@ export function compileMappings(rows: readonly Mapping[]): CompiledMappings {
         break;
     }
   }
+  // The most specific nickname wins, whatever order the rows were added in. The sort is stable and
+  // the rows arrive oldest first (then by id), so equally long keys keep a fixed order too.
+  out.accountRefs.sort((a, b) => b.pattern.trim().length - a.pattern.trim().length);
   return out;
 }
 

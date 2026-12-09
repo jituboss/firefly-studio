@@ -139,7 +139,22 @@ interface ResolvedAccount {
   via: string;
 }
 
-/** Which of the user's accounts does this reference / hint / merchant word point to? */
+/** The user's own accounts, keyed by lower-case name, so a result can carry the directory's own spelling. */
+function ownAccounts(directory: Directory | null): Map<string, string> {
+  const owned = new Map<string, string>();
+  if (directory)
+    for (const n of [...directory.asset, ...directory.liability]) owned.set(n.toLowerCase(), n);
+  return owned;
+}
+
+/**
+ * Which of the user's accounts does this reference / hint / merchant word point to?
+ *
+ * Nicknames (`account_ref` rows) are tried longest first, so "the most specific nickname wins"
+ * whatever order they were added in (the compiler sorts them). A hint that is exactly the name of
+ * one of the user's accounts beats a shorter nickname that merely appears inside it. Whatever is
+ * found comes back in the directory's own spelling.
+ */
 export function resolveAccount(
   ref: string | null,
   hint: string | null,
@@ -148,7 +163,9 @@ export function resolveAccount(
   directory: Directory | null,
 ): ResolvedAccount | null {
   const tail = refTail(ref);
-  const needle = (hint ?? '').toLowerCase();
+  const needle = (hint ?? '').trim().toLowerCase();
+  const owned = ownAccounts(directory);
+  const exact = needle ? owned.get(needle) : undefined;
 
   for (const row of mappings.accountRefs) {
     const key = row.pattern.trim().toLowerCase();
@@ -157,19 +174,51 @@ export function resolveAccount(
       ? tail.length >= 3 && (tail.endsWith(key) || key.endsWith(tail))
       : needle !== '' && (needle === key || needle.includes(key));
     if (hit) {
+      if (exact && key !== needle) return { name: exact, via: 'an account with that name' };
       const name = row.value.currencyAccounts?.[currency.toUpperCase()] ?? row.value.account;
-      return { name, via: `mapping “${row.pattern}”` };
+      return { name: owned.get(name.toLowerCase()) ?? name, via: `mapping “${row.pattern}”` };
     }
   }
 
   // No mapping: a hint that names an account the user already has ("wallet" → Wallet).
   if (directory && needle) {
-    const owned = new Map<string, string>();
-    for (const n of [...directory.asset, ...directory.liability]) owned.set(normName(n), n);
-    const hit = owned.get(normName(needle));
+    if (exact) return { name: exact, via: 'an account with that name' };
+    const loose = new Map<string, string>();
+    for (const n of [...directory.asset, ...directory.liability]) loose.set(normName(n), n);
+    const hit = loose.get(normName(needle));
     if (hit) return { name: hit, via: 'an account with that name' };
   }
   return null;
+}
+
+/**
+ * A transfer that leaves a credit card for an asset (a wallet, a bank account) is a cash advance
+ * or top-up: Firefly books it as a deposit into the asset, with the card as the source. The
+ * other way round (asset → card) stays a transfer, which is how a card payment is recorded.
+ * One function for every path that can produce a transfer (a message, an agent's entry).
+ * Returns true when it changed the type.
+ */
+export function settleTransfer(
+  c: Candidate,
+  directory: Directory | null,
+  trace: TraceStep[],
+): boolean {
+  if (c.type !== 'transfer' || !directory || !c.source || !c.destination) return false;
+  const fromCard = directory.liability.has(c.source) || directory.card.has(c.source);
+  const toAsset =
+    directory.asset.has(c.destination) &&
+    !directory.card.has(c.destination) &&
+    !directory.liability.has(c.destination);
+  if (!fromCard || !toAsset) return false;
+  c.type = 'deposit';
+  step(
+    trace,
+    'accounts',
+    'change',
+    `Card → ${c.destination}: booked as a deposit`,
+    `money moved from the card ${c.source} into ${c.destination} is a card cash advance / top-up, a deposit into ${c.destination} rather than a transfer`,
+  );
+  return true;
 }
 
 interface AliasHit {
@@ -446,6 +495,57 @@ export async function runPipeline(text: string, ctx: PipelineContext): Promise<P
       }
   }
 
+  // A transfer has two own accounts: the other end goes through the same lookup as the first,
+  // and is never replaced by the source or a default.
+  if (c.type === 'transfer') {
+    const target = other ? resolveAccount(null, other, currency, mappings, directory) : null;
+    const owned = ownAccounts(directory);
+    if (target && (!directory || owned.has(target.name.toLowerCase()))) {
+      step(
+        trace,
+        'accounts',
+        'pass',
+        `Receiving account: ${target.name}`,
+        `matched through ${target.via}`,
+      );
+      c.destination = target.name;
+    } else if (!directory && other) {
+      step(
+        trace,
+        'accounts',
+        'info',
+        `Receiving account: ${other}`,
+        'Firefly accounts unavailable',
+      );
+    } else {
+      step(
+        trace,
+        'accounts',
+        'fail',
+        other ? `${other} is not one of your accounts` : 'No receiving account named',
+      );
+      return {
+        kind: 'needs_input',
+        reason: other
+          ? `“${other}” is not one of your accounts, so there is nowhere to transfer to.`
+          : 'A transfer needs a receiving account.',
+        partial: c,
+        parser,
+        trace,
+      };
+    }
+    if (c.source && c.destination?.toLowerCase() === c.source.toLowerCase()) {
+      step(trace, 'accounts', 'fail', `${c.source} cannot transfer to itself`);
+      return {
+        kind: 'needs_input',
+        reason: `The transfer would move money from ${c.source} to ${c.source}. Name two different accounts.`,
+        partial: c,
+        parser,
+        trace,
+      };
+    }
+  }
+
   // 5 ── the user's own rules, in the order they were written
   let ruleSetCategory = false;
   for (const rule of mappings.rules) {
@@ -504,6 +604,8 @@ export async function runPipeline(text: string, ctx: PipelineContext): Promise<P
     aliasTrusted = hit?.trusted ?? false;
     if (hit && !aliasCategory) aliasCategory = packConcept(hit.name, ctx.packs);
   }
+
+  settleTransfer(c, directory, trace);
 
   // 8 ── category (the payee decides) then budget (the category decides)
   const before = c.category;

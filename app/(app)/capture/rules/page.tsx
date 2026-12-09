@@ -24,7 +24,8 @@ export default async function RulesPage() {
         >
           agents
         </Link>{' '}
-        you connect. Agents read them; only you can change them.
+        you connect. Agents read them; only you can change them. Account nicknames are matched most
+        specific first (“visa gold” before “visa”), and a transfer resolves both of its accounts.
       </p>
       <RulesManager
         mappings={await listMappings(session.user.id)}

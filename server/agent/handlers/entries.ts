@@ -5,7 +5,9 @@ import { withinWindow } from '@/lib/agent/scopes';
 import { describe } from '@/lib/agent/summary';
 import type { ToolInput } from '@/lib/agent/tools';
 import { daysBetween, fromIso } from '@/lib/ingest/dates';
+import { resolveAccount } from '@/lib/ingest/pipeline';
 import { Decimal } from '@/lib/money';
+import { loadCompiledMappings } from '@/server/ingest/mappings';
 import type { AgentContext } from '../context';
 import { findEntry, updateEntry, type AgentEntryRow } from '../entries';
 import { canonical, done, entryRef, summaryFromSplit } from './shared';
@@ -85,9 +87,21 @@ export async function revise(ctx: AgentContext, input: ToolInput<'revise'>) {
     );
   }
 
+  // Own accounts go through the owner's nicknames (and the longest one wins) before the plain name.
+  const mappings =
+    directory && (input.account || (input.payee && split?.type === 'transfer'))
+      ? await loadCompiledMappings(ctx.userId)
+      : null;
+  const ownAccount = (name: string): string | null => {
+    if (!directory) return name;
+    const hit = mappings
+      ? resolveAccount(null, name, split?.currency_code ?? '', mappings, directory)
+      : null;
+    return canonical(new Set([...directory.asset, ...directory.liability]), hit?.name ?? name);
+  };
   let account = input.account;
   if (account && directory) {
-    const own = canonical(new Set([...directory.asset, ...directory.liability]), account);
+    const own = ownAccount(account);
     if (!own) {
       return done(
         refused(
@@ -106,11 +120,12 @@ export async function revise(ctx: AgentContext, input: ToolInput<'revise'>) {
         : split.type === 'transfer'
           ? new Set([...directory.asset, ...directory.liability])
           : new Set([...directory.expense, ...directory.liability]);
-    const known = canonical(pool, payee);
+    // The receiving end of a transfer is one of the owner's accounts: nicknames count.
+    const known = split.type === 'transfer' ? ownAccount(payee) : canonical(pool, payee);
     if (!known) {
       return done(
         refused(
-          'unknown_payee',
+          split.type === 'transfer' ? 'unknown_account' : 'unknown_payee',
           `“${payee}” is not an existing payee. Use one from \`vocabulary\`, or leave it as it is.`,
         ),
       );

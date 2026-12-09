@@ -5,9 +5,9 @@ import { runPipeline, resolveAccount } from '@/lib/ingest/pipeline';
 import { activePacks } from '@/lib/ingest/packs';
 import { Decimal } from '@/lib/money';
 import { fromIso, daysBetween } from '@/lib/ingest/dates';
-import type { Candidate, TraceStep } from '@/lib/ingest/types';
+import type { Candidate, Extracted, TraceStep } from '@/lib/ingest/types';
 import { ok, refused, type EnvelopeBody } from '@/lib/agent/envelope';
-import { parseNote } from '@/lib/agent/notes';
+import { bindNoteAccount, parseNote } from '@/lib/agent/notes';
 import { toRead, type StructuredEntry } from '@/lib/agent/structured';
 import { describe, summaryOf } from '@/lib/agent/summary';
 import type { ToolInput } from '@/lib/agent/tools';
@@ -91,15 +91,21 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
   });
   const primaryCurrency = connection.primaryCurrency;
 
-  if (entry?.account) {
-    const lookup = () =>
-      resolveAccount(null, entry.account!, entry.currency ?? primaryCurrency, mappings, directory);
-    let known = lookup();
+  const lookupOwn = async (name: string, currency: string) => {
+    const find = () => resolveAccount(null, name, currency, mappings, directory);
+    let known = find();
     if (!known) {
       // The names are cached for a few minutes; an account made a moment ago is not in them yet.
       directory = await ledger.directory(true);
-      known = lookup();
+      known = find();
     }
+    return known;
+  };
+  const ownerAccounts = (): ReadonlySet<string> =>
+    new Set([...(directory?.asset ?? []), ...(directory?.liability ?? [])]);
+
+  if (entry?.account) {
+    const known = await lookupOwn(entry.account, entry.currency ?? primaryCurrency);
     if (!known) {
       return done(
         refused(
@@ -110,14 +116,58 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
     }
   }
 
-  const preRead = entry
-    ? { ...toRead(entry), parser: 'agent:entry' }
-    : ctx.settings.plainNotes
-      ? (() => {
-          const note = parseNote(text, today);
-          return note ? { ...note, budget: null, parser: 'agent:note' } : null;
-        })()
-      : null;
+  // A transfer names two of the owner's accounts. The receiving one is looked up exactly like the
+  // sending one, and is never swapped for the source or a default.
+  if (entry?.type === 'transfer') {
+    if (!entry.payee) {
+      return done(
+        refused('invalid_input', 'A transfer needs `payee`: the account the money goes to.'),
+      );
+    }
+    const target = await lookupOwn(entry.payee, entry.currency ?? primaryCurrency);
+    if (!target || (directory && !ownerAccounts().has(target.name))) {
+      return done(
+        refused(
+          'unknown_account',
+          `“${entry.payee}” is not one of the owner’s accounts, so a transfer cannot go there. Use a name from \`vocabulary\`.`,
+        ),
+      );
+    }
+  }
+
+  let preRead: {
+    read: Extracted;
+    body: string;
+    budget: string | null;
+    parser: string;
+  } | null = null;
+  if (entry) {
+    preRead = { ...toRead(entry), parser: 'agent:entry' };
+  } else if (ctx.settings.plainNotes) {
+    const note = parseNote(text, today);
+    if (note) {
+      const currency = note.read.currency ?? primaryCurrency;
+      // Words that name an account are used when they resolve, and are never dropped when they
+      // look like an account but do not: booking to the default one would be a silent guess.
+      const isOwn = (name: string) => !!resolveAccount(null, name, currency, mappings, directory);
+      let bound = bindNoteAccount(note, isOwn);
+      if (bound.unresolved) {
+        directory = await ledger.directory(true);
+        bound = bindNoteAccount(note, isOwn);
+      }
+      const { unresolved } = bound;
+      note.read = bound.read;
+      if (unresolved) {
+        const reason = `“${unresolved}” looks like an account, but it is not one of the owner’s accounts or nicknames.`;
+        return done({
+          status: 'needs_review',
+          message: `Nothing was booked. ${reason} Name one of their accounts (see \`vocabulary\`), or send a structured \`entry\`.`,
+          reasons: [reason],
+        });
+      }
+      preRead = { read: note.read, body: note.body, budget: null, parser: 'agent:note' };
+    }
+  }
 
   const outcome = await runPipeline(text, {
     mappings,
@@ -159,6 +209,11 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
   const candidate = outcome.candidate;
   const trace = outcome.trace;
   const notes: string[] = [];
+  if (entry?.type === 'transfer' && candidate.type === 'deposit') {
+    notes.push(
+      `Booked as a deposit into ${candidate.destination}, not a transfer: money moving from the card ${candidate.source} into an asset account is a card cash advance / top-up.`,
+    );
+  }
   if (entry?.category && candidate.category?.toLowerCase() !== entry.category.toLowerCase()) {
     notes.push(
       candidate.category

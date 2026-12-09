@@ -10,6 +10,27 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-09
+
+**Transfers and account names, fixed.** Found by dry-running a real setup against the Agents API; the
+fixes are in the shared Capture pipeline, so bank messages get them too. No migration.
+
+### Fixed
+
+- **A transfer resolves both ends.** The receiving account now goes through the same lookup as the
+  sending one (your account nicknames, then exact account names), and is booked under the account's own
+  spelling. Before, a nickname there fell back to the sending account (a transfer to itself) or was
+  booked as written. An unknown receiving account is refused (`unknown_account`; `needs_review` for
+  text) and a transfer from an account to itself is never booked.
+- **Credit card → wallet or bank is a deposit.** A transfer from a card (liability) into an asset is
+  booked as a deposit into the asset with the card as the source, with a reason saying it was read as
+  a card cash advance or top-up. Asset → card stays a transfer. One shared rule for messages and agents.
+- **Plain notes no longer drop an account.** "…with gold" uses the nickname; an account-like phrase that
+  matches nothing ("…using unknowncard") returns `needs_review` instead of booking to the main account.
+- **Account nicknames: the most specific wins**, independent of import order (`nb visa usd` over
+  `nb visa` over `nb`), and an account's exact name beats a shorter nickname inside it ("NB Home Loan"
+  is not "nb"). Names come back in the account's own spelling. `revise` resolves nicknames too.
+
 ## [0.18.0] - 2026-12-09
 
 **Agents: a general API so other AI agents can record, correct and read your money.** One migration adds three tables;

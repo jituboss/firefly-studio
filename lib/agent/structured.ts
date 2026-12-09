@@ -30,9 +30,12 @@ export const entrySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
     .optional(),
   description: z.string().trim().max(200).optional(),
-  /** The other side: the shop for a withdrawal, the payer for a deposit, the receiving account for a transfer. */
+  /**
+   * The other side: the shop for a withdrawal, the payer for a deposit, the receiving account for a
+   * transfer (one of the owner's accounts or nicknames, resolved like `account`).
+   */
   payee: z.string().trim().max(120).optional(),
-  /** One of the user's own accounts. Default: the source's main account. */
+  /** One of the user's own accounts or its nickname. Default: the source's main account. */
   account: z.string().trim().max(120).optional(),
   category: z.string().trim().max(120).optional(),
   budget: z.string().trim().max(120).optional(),

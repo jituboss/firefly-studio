@@ -30,6 +30,27 @@ more than** an amount (the entry waits for a confirming call), **change window**
 **plain notes** (accept casual text like “lunch 500 at Kimbap”; off by default so bank-message
 parsing is not loosened), a requests-per-minute limit, and the tag put on everything it books.
 
+### Accounts, nicknames and transfers
+
+`account` (and, for a transfer, `payee`: the receiving account) accept your Capture **account
+nicknames** as well as exact account names, matched without regard to case; the booked name is
+always the account's own spelling. The most specific nickname wins (`nb visa usd` over `nb visa`
+over `nb`, however they were imported), and an account's exact name beats a shorter nickname inside
+it. See _Account nicknames, transfers and cards_ in `docs/CAPTURE.md`.
+
+- A **transfer** needs both accounts to be yours. An unknown receiving account is refused with
+  `unknown_account`; Studio never substitutes the sending or default account, and never books a
+  transfer from an account to itself.
+- A transfer from a **credit card to an asset** (a wallet, a bank account) is booked as a
+  **deposit** into the asset with the card as the source, because that is a card cash advance or
+  top-up; the answer's `reasons` say so. Asset → card stays a transfer.
+- In **plain notes**, words that name an account (`… with gold`, `… using visa`, `paid 300 from
+nb`) choose the account when they match a nickname or one of your accounts. If they look like an
+  account (`using`/`via` anything, or a card, bank or wallet word) but match nothing, the answer is
+  `needs_review` and nothing is booked, rather than booking to the main account. Anything else
+  (`with John`) is left as the description. With plain notes off, nothing changes.
+- `revise` resolves `account` and a transfer's `payee` the same way.
+
 **Pause** stops every call at once without revoking the token. **Revoke** deletes the agent: its
 token stops working immediately. **Send a test** runs `me` and a dry-run `record` as the agent.
 
@@ -107,6 +128,8 @@ through the same dispatcher, so the answers are identical.
 
 ## Notes
 
+- Account words are never dropped silently: a named account is used or the entry is not booked
+  (see _Accounts, nicknames and transfers_).
 - A model is not used for agent text; `record` reads bank-message text with the packs' templates,
   plain notes with plain rules, and structured entries as given.
 - `adjust` needs Firefly's own reconciliation holding account for the account. Firefly's API cannot
