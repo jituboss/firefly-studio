@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { entrySchema } from './structured';
 import type { Scope } from './scopes';
+import { RANGES, RANGE_PATTERN } from './ranges';
+
+export { RANGES };
 
 /**
  * The one list of tools. REST routes, `openapi.json`, the `/tools` manifest and the MCP endpoint are
@@ -36,6 +39,8 @@ export const TOOL_NAMES = [
   'undo',
   'list',
   'report',
+  'subscriptions',
+  'alerts',
   'adjust',
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -49,18 +54,20 @@ export const REPORTS = [
   'dues',
   'top_payees',
   'bills',
+  'liabilities',
+  'networth',
+  'compare',
+  'monthly',
+  'annual',
+  'inactive',
 ] as const;
 export type ReportName = (typeof REPORTS)[number];
 
-export const RANGES = [
-  'this-month',
-  'last-month',
-  'this-quarter',
-  'year-to-date',
-  'last-12-months',
-  'this-year',
-  'last-year',
-] as const;
+export const GROUP_BYS = ['category', 'payee', 'budget', 'account', 'month'] as const;
+export const SUBSCRIPTION_VIEWS = ['all', 'changes', 'missed', 'untracked'] as const;
+
+/** A named period, or `month:YYYY-MM` / `year:YYYY`. */
+const period = z.union([z.enum(RANGES), z.string().regex(RANGE_PATTERN)]);
 
 export const VOCAB_KINDS = ['accounts', 'categories', 'budgets', 'payees', 'currencies'] as const;
 
@@ -122,26 +129,99 @@ export const schemas = {
       .enum(['all', 'mine'])
       .default('all')
       .describe('`mine`: only what this agent recorded, with the ids `revise` and `undo` take.'),
+    range: period.optional().describe('A named period. Default: this-month (or `start`/`end`).'),
     start: day.optional(),
     end: day.optional(),
     query: z.string().trim().max(200).optional().describe('Firefly search text.'),
     type: z.enum(['withdrawal', 'deposit', 'transfer']).optional(),
+    account: name.optional().describe('One of your accounts, by name or nickname (either side).'),
+    payee: name.optional().describe('The shop, payer or receiving account.'),
+    category: name.optional(),
+    budget: name.optional(),
+    tag: z.string().trim().min(1).max(40).optional(),
+    min_amount: amount.optional(),
+    max_amount: amount.optional(),
+    description_contains: z.string().trim().min(1).max(100).optional(),
+    sort: z
+      .enum(['date_desc', 'amount_desc'])
+      .default('date_desc')
+      .describe('Newest first, or largest first.'),
     limit: z.coerce.number().int().min(1).max(50).default(25),
     page: z.coerce.number().int().min(1).max(200).default(1),
   }),
 
   report: z.object({
     report: z.enum(REPORTS),
-    range: z.enum(RANGES).optional().describe('Default: this-month.'),
+    range: period.optional().describe('Default: this-month.'),
     start: day.optional(),
     end: day.optional(),
+    against: period
+      .optional()
+      .describe('`compare`: the period to compare with. Default: the period before `range`.'),
     currency: z
       .string()
       .trim()
       .regex(/^[A-Za-z]{3}$/)
       .optional()
       .describe('Show figures in this currency. Default: your primary currency.'),
+    category: name.optional().describe('`spending`, `income`, `top_payees`: only this category.'),
+    payee: name.optional().describe('…only this payee (or payer).'),
+    budget: name.optional().describe('…only this budget.'),
+    account: name.optional().describe('…only this account, by name or nickname.'),
+    group_by: z
+      .enum(GROUP_BYS)
+      .optional()
+      .describe('`spending`, `income`: break the total down by this.'),
+    months: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(36)
+      .default(12)
+      .describe('`monthly`: how many months back, this one included.'),
+    what: z
+      .enum(['cashflow', 'card_dues'])
+      .default('cashflow')
+      .describe('`monthly`: income/spending/net per month, or each card’s balance owed per month.'),
     limit: z.coerce.number().int().min(1).max(50).default(10),
+  }),
+
+  subscriptions: z.object({
+    what: z
+      .enum(SUBSCRIPTION_VIEWS)
+      .default('all')
+      .describe(
+        '`all` recurring charges; `changes` (the amount changed); `missed` (expected, did not come); `untracked` (not yet a bill or recurring transaction in Firefly).',
+      ),
+    refresh: flag
+      .optional()
+      .describe('Recompute now instead of using the answer from the last few hours.'),
+    months: z.coerce
+      .number()
+      .int()
+      .min(3)
+      .max(36)
+      .default(24)
+      .describe('How much history to read.'),
+    min_occurrences: z.coerce.number().int().min(2).max(12).default(3),
+    tolerance_percent: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .max(40)
+      .default(15)
+      .describe('How far a charge may drift from its cadence and still count as on time.'),
+  }),
+
+  alerts: z.object({
+    date: day.optional().describe('The day to check. Default: today.'),
+    bills_days: z.coerce.number().int().min(0).max(60).optional(),
+    card_days: z.coerce.number().int().min(0).max(60).optional(),
+    budget_spent_percent: z.coerce.number().int().min(1).max(100).optional(),
+    budget_ahead_points: z.coerce.number().int().min(0).max(100).optional(),
+    unusual_multiple: z.coerce.number().int().min(1).max(100).optional(),
+    unusual_floor: amount.optional(),
+    big_amount: amount.optional(),
   }),
 
   adjust: z.object({
@@ -230,7 +310,25 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'report',
     title: 'Run a report',
     description:
-      'Figures computed by Studio, the same ones its report pages show: balances, spending, income, cashflow, budgets, dues, top_payees, bills. Quote them, do not recompute them.',
+      'Figures computed by Studio, the same ones its report pages show: balances, spending, income, cashflow, budgets, dues, top_payees, bills, liabilities, networth, compare, monthly, annual, inactive. `spending`/`income` can be filtered and grouped. Every answer has a ready-to-relay `message`. Quote the figures, do not add up or annualise anything yourself.',
+    scope: 'read',
+    mutates: false,
+    get: true,
+  },
+  {
+    name: 'subscriptions',
+    title: 'Recurring charges',
+    description:
+      'Recurring charges Studio found in the history (payee, typical amount, cadence, last and next date), which changed price, which were missed, and which are not yet a bill in Firefly.',
+    scope: 'read',
+    mutates: false,
+    get: true,
+  },
+  {
+    name: 'alerts',
+    title: 'What needs attention',
+    description:
+      'Findings for a daily money check: bills due, card payments due, budgets running ahead, unusual spending. Thresholds come from the owner’s settings. Empty when quiet.',
     scope: 'read',
     mutates: false,
     get: true,

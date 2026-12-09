@@ -9,7 +9,9 @@ import { report } from './report';
 import { revise, undo } from './entries';
 import { list } from './list';
 import { adjust } from './adjust';
+import { subscriptions } from './subscriptions';
+import { alerts } from './alerts';
 
 export const handlers: {
   [N in ToolName]: (ctx: AgentContext, input: ToolInput<N>) => Promise<HandlerOut>;
-} = { me, vocabulary, record, revise, undo, list, report, adjust };
+} = { me, vocabulary, record, revise, undo, list, report, subscriptions, alerts, adjust };

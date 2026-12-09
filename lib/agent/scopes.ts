@@ -1,3 +1,5 @@
+import { ALERT_DEFAULTS, type AlertThresholds } from './alerts';
+
 /**
  * What an agent token may do. A token carries a subset of these; every tool names the one it
  * needs (or none, for `me`). Pure: the Agents page, the dispatcher and the docs share one list.
@@ -29,8 +31,10 @@ export const SCOPE_INFO: Record<Scope, { label: string; description: string }> =
   },
 };
 
-export interface AgentSettings {
+export interface AgentSettings extends AlertThresholds {
   scopes: Scope[];
+  /** Card (or loan) name → day of the month its payment is due. Read by `alerts`. */
+  cardDueDays: Record<string, number>;
   /** Days after recording during which an entry can still be revised or undone. */
   windowDays: number;
   /** Entries above this amount need a confirming second call. null: no ceiling. */
@@ -46,6 +50,8 @@ export interface AgentSettings {
 }
 
 export const AGENT_DEFAULTS: AgentSettings = {
+  ...ALERT_DEFAULTS,
+  cardDueDays: {},
   scopes: ['capture'],
   windowDays: 7,
   amountCeiling: null,
@@ -63,6 +69,60 @@ export const isScope = (value: unknown): value is Scope =>
 
 const MONEY = /^\d{1,12}(\.\d{1,4})?$/;
 
+const whole = (value: unknown, fallback: number, min: number, max: number): number =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : fallback;
+
+const amountOr = (value: unknown, fallback: string): string =>
+  typeof value === 'string' && MONEY.test(value.trim()) ? value.trim() : fallback;
+
+/** The alert thresholds, each clamped to something sensible; missing ones take the defaults. */
+export function alertSettingsOf(s: Record<string, unknown>): AlertThresholds {
+  return {
+    billsDays: whole(s.billsDays, ALERT_DEFAULTS.billsDays, 0, 60),
+    cardDays: whole(s.cardDays, ALERT_DEFAULTS.cardDays, 0, 60),
+    budgetSpentPercent: whole(s.budgetSpentPercent, ALERT_DEFAULTS.budgetSpentPercent, 1, 100),
+    budgetAheadPoints: whole(s.budgetAheadPoints, ALERT_DEFAULTS.budgetAheadPoints, 0, 100),
+    unusualMultiple: whole(s.unusualMultiple, ALERT_DEFAULTS.unusualMultiple, 1, 100),
+    unusualFloor: amountOr(s.unusualFloor, ALERT_DEFAULTS.unusualFloor),
+    bigAmount: amountOr(s.bigAmount, ALERT_DEFAULTS.bigAmount),
+  };
+}
+
+function dueDaysOf(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [name, day] of Object.entries(raw as Record<string, unknown>).slice(0, 50)) {
+    const key = name.trim().slice(0, 120);
+    if (key && typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 31) {
+      out[key] = day;
+    }
+  }
+  return out;
+}
+
+/** "Gold Card: 15" per line → name → day. Returns the line it could not read, if any. */
+export function parseDueDays(
+  text: string,
+): { ok: true; days: Record<string, number> } | { ok: false; line: string } {
+  const days: Record<string, number> = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const match = /^(.+?)\s*[:=\s]\s*(\d{1,2})$/.exec(line);
+    const day = match ? Number(match[2]) : 0;
+    if (!match || day < 1 || day > 31) return { ok: false, line };
+    days[match[1]!.trim()] = day;
+  }
+  return { ok: true, days };
+}
+
+export const formatDueDays = (days: Record<string, number>): string =>
+  Object.entries(days)
+    .map(([name, day]) => `${name}: ${day}`)
+    .join('\n');
+
 /** Settings as stored (untrusted JSON) → settings with every field valid. */
 export function agentSettingsOf(raw: Record<string, unknown> | null | undefined): AgentSettings {
   const s = raw ?? {};
@@ -78,6 +138,8 @@ export function agentSettingsOf(raw: Record<string, unknown> | null | undefined)
       ? Math.min(MAX_PER_MINUTE, Math.max(1, Math.floor(s.perMinute)))
       : AGENT_DEFAULTS.perMinute;
   return {
+    ...alertSettingsOf(s),
+    cardDueDays: dueDaysOf(s.cardDueDays),
     scopes: [...scopes],
     windowDays,
     amountCeiling:

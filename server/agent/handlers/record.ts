@@ -169,6 +169,19 @@ export async function record(ctx: AgentContext, input: ToolInput<'record'>) {
     }
   }
 
+  // The names are cached for a few minutes. A payee that is not in them may simply be new in
+  // Firefly: look once more before sending the entry to the fallback account.
+  const named = preRead?.read.counterparty;
+  if (directory && named && preRead!.read.type !== 'transfer') {
+    const known = new Set(
+      [directory.expense, directory.revenue, directory.liability, directory.asset].flatMap((set) =>
+        [...set].map((n) => n.toLowerCase()),
+      ),
+    );
+    if (!known.has(named.trim().toLowerCase()))
+      directory = (await ledger.directory(true)) ?? directory;
+  }
+
   const outcome = await runPipeline(text, {
     mappings,
     packs: activePacks(undefined),

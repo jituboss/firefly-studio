@@ -117,6 +117,27 @@ describe('agent dispatch', () => {
     expect(state.handlerRuns).toBe(0);
   });
 
+  it('every read tool needs `read`: subscriptions, alerts, list and the new reports', async () => {
+    for (const [tool, raw] of [
+      ['subscriptions', {}],
+      ['alerts', {}],
+      ['list', {}],
+      ['report', { report: 'networth' }],
+      ['report', { report: 'compare', range: 'month:2026-03' }],
+    ] as const) {
+      const denied = await call({ tool, raw });
+      expect(denied.envelope.error?.code).toBe('forbidden_scope');
+    }
+    expect(state.handlerRuns).toBe(0);
+    state.source!.settings = { scopes: ['read'] };
+    for (const [tool, raw] of [
+      ['subscriptions', { what: 'changes' }],
+      ['alerts', { big_amount: '500' }],
+    ] as const) {
+      expect((await call({ tool, raw })).status).toBe(200);
+    }
+  });
+
   it('lets a token with no scopes at all call `me`', async () => {
     state.source!.settings = { scopes: [] };
     const r = await call({ tool: 'me', raw: {} });

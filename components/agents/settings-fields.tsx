@@ -1,6 +1,6 @@
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { SCOPES, SCOPE_INFO, type AgentSettings } from '@/lib/agent/scopes';
+import { SCOPES, SCOPE_INFO, formatDueDays, type AgentSettings } from '@/lib/agent/scopes';
 
 /** The fields both the "new agent" and the "agent settings" forms share. Plain inputs: usable from either. */
 export function SettingsFields({
@@ -111,6 +111,94 @@ export function SettingsFields({
           </span>
         </span>
       </label>
+
+      <details className="text-sm">
+        <summary className="text-muted-foreground min-h-10 cursor-pointer py-2">
+          Daily money check (alerts)
+        </summary>
+        <div className="space-y-4 pt-2">
+          <p className="text-muted-foreground text-xs">
+            What the agent’s <span className="font-medium">alerts</span> call reports. The agent
+            schedules and delivers it; Studio decides what needs attention, using these numbers.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(
+              [
+                ['billsDays', 'Bills due within (days)', settings.billsDays, 0, 60],
+                ['cardDays', 'Card payments due within (days)', settings.cardDays, 0, 60],
+                [
+                  'budgetSpentPercent',
+                  'Budget at risk from (% spent)',
+                  settings.budgetSpentPercent,
+                  1,
+                  100,
+                ],
+                [
+                  'budgetAheadPoints',
+                  '…and ahead of the month by (points)',
+                  settings.budgetAheadPoints,
+                  0,
+                  100,
+                ],
+                [
+                  'unusualMultiple',
+                  'Unusual spend from (× the payee’s usual)',
+                  settings.unusualMultiple,
+                  1,
+                  100,
+                ],
+              ] as const
+            ).map(([name, label, value, min, max]) => (
+              <div key={name} className="space-y-1.5">
+                <Label htmlFor={id(name)}>{label}</Label>
+                <Input
+                  id={id(name)}
+                  name={name}
+                  type="number"
+                  inputMode="numeric"
+                  min={min}
+                  max={max}
+                  defaultValue={value}
+                />
+              </div>
+            ))}
+            <div className="space-y-1.5">
+              <Label htmlFor={id('unusualFloor')}>…and at least</Label>
+              <Input
+                id={id('unusualFloor')}
+                name="unusualFloor"
+                inputMode="decimal"
+                defaultValue={settings.unusualFloor}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={id('bigAmount')}>Any single spend of</Label>
+              <Input
+                id={id('bigAmount')}
+                name="bigAmount"
+                inputMode="decimal"
+                defaultValue={settings.bigAmount}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={id('dueDays')}>Card payment due days</Label>
+            <textarea
+              id={id('dueDays')}
+              name="cardDueDays"
+              rows={3}
+              defaultValue={formatDueDays(settings.cardDueDays)}
+              placeholder={'Gold Card: 15\nTravel Card: 3'}
+              aria-describedby={id('dueDays-hint')}
+              className="border-input bg-background focus-visible:ring-ring w-full rounded-xl border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+            />
+            <p id={id('dueDays-hint')} className="text-muted-foreground text-xs">
+              One card per line, as it is named in Firefly, then the day of the month its payment is
+              due. Without a day, a card is never reported as due.
+            </p>
+          </div>
+        </div>
+      </details>
 
       <details className="text-sm">
         <summary className="text-muted-foreground min-h-10 cursor-pointer py-2">Advanced</summary>

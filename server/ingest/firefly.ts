@@ -41,6 +41,7 @@ interface ListResponse {
 }
 
 const DIRECTORY_TTL_MS = 5 * 60 * 1000;
+const FORCE_MIN_AGE_MS = 3000;
 const directories = new Map<string, { at: number; value: Directory }>();
 
 export class Ledger {
@@ -92,6 +93,8 @@ export class Ledger {
   async directory(force = false): Promise<Directory | null> {
     const hit = directories.get(this.connectionId);
     if (!force && hit && Date.now() - hit.at < DIRECTORY_TTL_MS) return hit.value;
+    // A burst of forced reads (a batch of entries naming a new payee) reads Firefly once.
+    if (force && hit && Date.now() - hit.at < FORCE_MIN_AGE_MS) return hit.value;
     try {
       const card = new Set<string>();
       const [asset, expense, revenue, liability, budgets, category] = await Promise.all([

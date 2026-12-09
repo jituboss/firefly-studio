@@ -274,6 +274,18 @@ function aliasFor(
   return null;
 }
 
+/** A payee as the owner's aliases (and the packs) spell it: the name given and the one it means. */
+export function payeeNames(
+  name: string,
+  mappings: CompiledMappings,
+  packs: readonly Pack[],
+): string[] {
+  const hit = aliasFor(name, '', mappings, packs);
+  return hit && hit.name.toLowerCase() !== name.trim().toLowerCase()
+    ? [name.trim(), hit.name]
+    : [name.trim()];
+}
+
 /** Words in a description that settle a category when nothing about the payee does. */
 function categoryByDescription(
   description: string,

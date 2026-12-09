@@ -28,7 +28,8 @@ the tools themselves.
 Other per-agent settings: **main account** (used when an entry names none), **ask before booking
 more than** an amount (the entry waits for a confirming call), **change window** in days (default 7),
 **plain notes** (accept casual text like “lunch 500 at Kimbap”; off by default so bank-message
-parsing is not loosened), a requests-per-minute limit, and the tag put on everything it books.
+parsing is not loosened), a requests-per-minute limit, and the tag put on everything it books. The
+**daily money check** section holds the alert thresholds and the card payment days.
 
 ### Accounts, nicknames and transfers
 
@@ -67,19 +68,107 @@ need no token. Within `/v1` changes are additive only.
 Every tool is `POST /api/agent/v1/<tool>` with a JSON body. `me`, `vocabulary`, `list` and `report`
 also answer `GET` with a query string.
 
-| Tool         | Scope   | Does                                                                                             |
-| ------------ | ------- | ------------------------------------------------------------------------------------------------ |
-| `me`         | none    | who the token is, what it may do, whether Firefly is connected                                   |
-| `vocabulary` | read    | the account, category, budget, payee and currency names that exist                               |
-| `record`     | capture | record from `text` or a structured `entry`; `dry_run`, `allow_duplicate`, `confirm_token`        |
-| `revise`     | entries | change an entry this agent recorded (amount, date, payee, account, category, budget, tags, note) |
-| `undo`       | entries | remove an entry this agent recorded                                                              |
-| `list`       | read    | transactions in a period / search; `scope: "mine"` lists this agent's entries with their ids     |
-| `report`     | read    | `balances`, `spending`, `income`, `cashflow`, `budgets`, `dues`, `top_payees`, `bills`           |
-| `adjust`     | adjust  | two steps: draft with `account` + `balance`, then confirm with `confirm_token`                   |
+| Tool            | Scope   | Does                                                                                             |
+| --------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `me`            | none    | who the token is, what it may do, whether Firefly is connected                                   |
+| `vocabulary`    | read    | the account, category, budget, payee and currency names that exist                               |
+| `record`        | capture | record from `text` or a structured `entry`; `dry_run`, `allow_duplicate`, `confirm_token`        |
+| `revise`        | entries | change an entry this agent recorded (amount, date, payee, account, category, budget, tags, note) |
+| `undo`          | entries | remove an entry this agent recorded                                                              |
+| `list`          | read    | transactions in a period, with filters, a sort and totals; `scope: "mine"` lists its own entries |
+| `report`        | read    | fourteen reports — see _Reports_ below                                                           |
+| `subscriptions` | read    | recurring charges found in the history: all, changed price, missed, not yet a bill               |
+| `alerts`        | read    | what needs attention today: bills and cards due, budgets ahead, unusual spending                 |
+| `adjust`        | adjust  | two steps: draft with `account` + `balance`, then confirm with `confirm_token`                   |
 
 Reports call the same query and builder code as Studio's report pages, so an agent quoting a figure
 and the page it is quoting agree to the cent. Quote them; do not recompute them.
+
+### Periods
+
+`range` takes the page presets (`this-month`, `last-month`, `this-quarter`, `year-to-date`,
+`last-12-months`, `this-year`, `last-year`) and, for agents, `today`, `this-week` and `last-week`
+(Monday to Sunday), `last-7-days`, `last-30-days`, `last-90-days` (all ending today), `month:YYYY-MM`
+and `year:YYYY`. Or give explicit `start` and `end` (they win). "Today" is the owner's calendar day.
+
+### Reports
+
+Every report answers with `data` (structured, to the cent) and a `message` that is ready to relay,
+so an agent never needs to add up or annualise anything.
+
+| `report`      | What it gives                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `balances`    | net worth and each account's balance                                                                            |
+| `spending`    | total spent and by category; filterable and groupable (below)                                                   |
+| `income`      | total earned and by source; filterable and groupable                                                            |
+| `top_payees`  | where the money went, largest first; filterable                                                                 |
+| `cashflow`    | income, spending and net for the period, by month                                                               |
+| `budgets`     | per budget: `limit` (budgeted), `spent`, `left`, `overspent`, `usage`, and its `auto_budget` type               |
+| `dues`        | bills due in the next 30 days                                                                                   |
+| `bills`       | the bills and subscriptions, with their yearly cost                                                             |
+| `liabilities` | what is owed, cards and loans apart, with the due day and next due date where you set one                       |
+| `networth`    | assets minus what is owed, each account, what is included and what is left out (inactive, or not counted)       |
+| `compare`     | one period against another (`range` vs `against`, default the period before): totals and the biggest movers     |
+| `monthly`     | month by month for the last `months` (default 12); with `what: "card_dues"`, each card's balance owed per month |
+| `annual`      | each active bill's cost per month and per year, and the totals                                                  |
+| `inactive`    | bills that were deactivated and recurring charges that stopped, and what that saves a month                     |
+
+`spending` and `income` (and `top_payees`) accept `category`, `payee`, `budget` and `account` in any
+combination, and `group_by` (`category`, `payee`, `budget`, `account` or `month`). Names are resolved the way
+`record` resolves them — an account through your nicknames, a payee through your aliases, a category or
+budget by name — and an unknown account, category or budget is refused rather than read as "no
+spending". A filtered figure is totalled and converted by the same code as an unfiltered one; the two
+agree to the cent (the unfiltered total equals the sum of all its groups).
+
+Multi-currency figures are converted into the report `currency` at the latest stored rate; `converted_from`
+and `not_converted` say what was converted and what had no rate. `liabilities` and `networth` count what the
+owner's Firefly counts (active accounts that are included in net worth).
+
+### Listing
+
+`list` takes the period (`range`, or `start`/`end`; default this month), the filters `type`, `account`,
+`payee`, `category`, `budget`, `tag`, `min_amount`, `max_amount`, `description_contains` and `query` (Firefly search
+text), a `sort` (`date_desc` or `amount_desc`), and `limit` (up to 50) with `page`. Besides the page of
+`items` it answers `totals` for the **whole** matching set — `count`, and the sum by type and currency — so
+the totals do not depend on the page. Each item has `firefly_id`, date, type, amount, currency, description,
+source, destination, category, budget, tags, `reconciled`, and `id` when this agent recorded it. A very long
+period is read up to a limit (`truncated: true` when it was cut).
+
+### Subscriptions
+
+`subscriptions { what }` finds recurring charges in the last `months` (default 24) of spending. It is
+deterministic and uses no model. A _series_ is one payee, in one currency, charged on a steady cadence for
+a steady amount:
+
+- **cadence** — the gaps sit within `tolerance_percent` (default 15; at least 2 and at most 20 days) of weekly,
+  fortnightly, monthly, quarterly or yearly. A gap of about two cadences is a _missed_ charge, not a new rhythm.
+- **occurrences** — at least `min_occurrences` (default 3; a yearly charge needs 2). Fewer is a one-off.
+- **steady amount** — over the last eight charges the amounts fall into at most two groups (the old price
+  and the new one; three when there are six or more). A shop whose amount differs every time is not a series.
+
+`what` picks the view: `all` (payee, typical amount — the current price — cadence, last charged, next
+expected, `status` of `active`, `overdue` or `stopped`, whether it is tracked, and the monthly and yearly cost),
+`changes` (old amount → new, since when, percent), `missed` (an expected charge that did not arrive: the latest
+one is `overdue`, an earlier skipped one a `gap`) and `untracked` (not yet an active Firefly bill or recurring
+transaction, matched by name). The answer is kept for three hours; `refresh: true` recomputes it.
+
+### Alerts
+
+`alerts { date? }` is the data behind a daily money check. Studio decides what needs attention; the agent
+only schedules and delivers it. Each finding is `{kind, severity, title, detail, amount, currency, links}`;
+with nothing to report it answers `findings: []` and `message: "Nothing needs attention."`
+
+| Kind            | Fires when                                                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bill_due`      | a bill is expected within `bills_days` (default 3) and is not paid; overdue up to two weeks is `high`                                                                                           |
+| `card_due`      | a card owes money and its payment day (set on the agent) falls within `card_days` (default 5)                                                                                                   |
+| `budget_pace`   | a budget is at least 80% spent **and** at least 15 points ahead of the calendar month, or is over                                                                                               |
+| `unusual_spend` | a spend today is at least 3× that payee's usual (the median of earlier bookings, at least two) and at least the floor (1000 in your currency), or any single spend reaches `big_amount` (10000) |
+
+Every threshold is a setting on the agent (Capture → Agents → the agent → _Daily money check_) and can be
+overridden per call (`bills_days`, `card_days`, `budget_spent_percent`, `budget_ahead_points`,
+`unusual_multiple`, `unusual_floor`, `big_amount`). The card payment days are written on the agent
+as `Gold Card: 15`, one card per line; a card without a day is never reported as due.
 
 ### One answer shape
 

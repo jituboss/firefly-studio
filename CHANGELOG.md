@@ -10,6 +10,34 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-09
+
+**Agents can now read everything.** The Agents API grows from "record and correct" to a complete read side, so an
+agent needs no Firefly credential of its own: more reports, a real search, recurring-charge detection and a daily
+"what needs attention" feed. Additive within `/v1`; no migration; the MCP endpoint keeps working.
+
+### Added
+
+- **Six new reports** (`report`): `liabilities` (cards and loans, with due days), `networth` (assets less what is
+  owed, per account, with what is included), `compare` (one period against another, with the biggest movers),
+  `monthly` (month by month, or each card's balance owed per month), `annual` (what recurring charges cost a
+  month and a year) and `inactive` (what stopped, and what that saves).
+- **Filters and grouping** on `spending`, `income` and `top_payees`: `category`, `payee`, `budget`, `account`,
+  and `group_by` category / payee / budget / account / month. Names resolve through your Capture nicknames and
+  aliases; the figures agree with the unfiltered ones to the cent. `budgets` now has `limit` and `auto_budget`.
+- **More periods**: `today`, `this-week`, `last-week`, `last-7/30/90-days`, `month:YYYY-MM`, `year:YYYY`.
+- **`list` filters, sort and totals**: `account`, `payee`, `category`, `budget`, `tag`, `min_amount`,
+  `max_amount`, `description_contains`, `range`, `sort`, and `totals` for the whole matching set.
+- **`subscriptions`**: recurring charges found in the history (weekly to yearly), which changed price, which were
+  missed and which are not yet a bill in Firefly. Deterministic, tunable, cached for three hours.
+- **`alerts`**: bills due, card payments due, budgets running ahead, unusual spending. Every threshold and each
+  card's payment day is a setting on the agent (Capture → Agents → _Daily money check_).
+
+### Fixed
+
+- A payee that was created in Firefly a moment ago is no longer sent to the fallback account (and mistaken for
+  a duplicate) by an agent's `record`: the names are re-read once when a payee is not in the cached list.
+
 ## [0.18.2] - 2026-12-09
 
 **Dependency updates.** No behaviour changes.
