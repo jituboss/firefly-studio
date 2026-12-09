@@ -10,6 +10,25 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-09
+
+**A review inbox for transactions an import could not place, and a ledger-hygiene page that merges duplicate payees.**
+Upgrading from 0.15.7 needs no action.
+
+### Added
+
+- **Needs review** (`/transactions/review`): every transaction tagged `needs-review` — what an SMS or bank import booked
+  to a catch-all payee because it did not know the merchant. Select rows, set the payee and/or category in bulk, or
+  mark them reviewed (removes the tag). Also in the ⌘K palette.
+- **Ledger hygiene** (`/accounts/hygiene`): expense accounts that are the same payee spelled differently (FOODI,
+  Foodi Express, FOODI EXPRESS LIMITED) with a one-click merge, zero-balance expense accounts, and the review count.
+  Merging re-points the withdrawals, then deletes the duplicate only once it is empty.
+
+### Fixed
+
+- Bulk payee changes and merges send every split of a transaction on each update (Firefly deletes splits left out of
+  a PUT) and un-reconcile → change → re-reconcile reconciled splits, so no split is lost and reconciliation survives.
+
 ## [0.15.7] - 2026-12-02
 
 **The bundled Firefly III moves to 6.7.15, and the dashboard's customise bar
