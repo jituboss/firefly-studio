@@ -72,6 +72,20 @@ export const COMMANDS: readonly CommandEntry[] = [
     keywords: 'inbox',
   },
   {
+    id: 'review',
+    label: 'Needs review',
+    href: '/transactions/review',
+    group: 'Pages',
+    keywords: 'inbox webhook fallback sms',
+  },
+  {
+    id: 'hygiene',
+    label: 'Ledger hygiene',
+    href: '/accounts/hygiene',
+    group: 'Pages',
+    keywords: 'duplicates merge empty accounts payees clean',
+  },
+  {
     id: 'bills',
     label: 'Subscriptions',
     href: '/bills',
