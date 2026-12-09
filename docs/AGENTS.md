@@ -116,7 +116,7 @@ so an agent never needs to add up or annualise anything.
 | `bills`       | the bills and subscriptions, with their yearly cost                                                             |
 | `liabilities` | every active liability: cards (owed, `limit`, `available`, due day) and loans/mortgages apart, with totals      |
 | `networth`    | assets minus what is owed, each account, what is included and what is left out (inactive, or not counted)       |
-| `compare`     | one period against another (`range` vs `against`, default the period before): totals and the biggest movers     |
+| `compare`     | one period against another (`range` vs `against`, default the period before; `same_span` clips it to the same number of days): totals and the biggest movers |
 | `monthly`     | month by month for the last `months` (default 12); with `what: "card_dues"`, each card's balance owed per month |
 | `annual`      | each active bill's cost per month and per year, and the totals                                                  |
 | `inactive`    | bills that were deactivated and recurring charges that stopped, and what that saves a month                     |

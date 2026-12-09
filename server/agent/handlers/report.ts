@@ -26,6 +26,7 @@ import {
   lastDayOfMonth,
   monthStartBack,
   previousSpan,
+  clipToSpan,
   resolveAgentRange,
 } from '@/lib/agent/ranges';
 import { summariseAccounts } from '@/lib/agent/accounts-report';
@@ -594,12 +595,13 @@ async function accountsReport(
 /** One period against another: totals, and what moved most. */
 async function compareReport(ctx: AgentContext, input: ToolInput<'report'>, env: Scoped) {
   const { scope, currency, rates, money } = env;
-  const against = input.against
+  const wanted = input.against
     ? resolveAgentRange({ range: input.against }, ctx.today(), ctx.timezone)
     : previousSpan(scope);
-  if (!against) {
+  if (!wanted) {
     return done(refused('invalid_input', `“${input.against}” is not a period this API knows.`));
   }
+  const against = input.same_span ? clipToSpan(wanted, scope) : wanted;
   const side = async (r: { start: string; end: string }) => {
     const [earned, spend] = await Promise.all([
       getIncomeTotal(r),

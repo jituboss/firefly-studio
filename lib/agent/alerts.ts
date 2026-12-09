@@ -106,13 +106,14 @@ function median(values: Decimal[]): Decimal {
   return sorted.length % 2 ? sorted[mid]! : sorted[mid - 1]!.plus(sorted[mid]!).div(2);
 }
 
-const WINDOW_DAYS = 7;
+/** A monthly bill is often paid well before its due date (a utility paid ten days early is still that cycle's). */
+const EARLY_DAYS = 14;
 
 /**
  * Has this bill been paid since its due date? Firefly only knows a payment when the withdrawal
  * was linked to the bill; owners often did not link it, so a withdrawal also counts when it is to
  * a payee that is named like the bill and the amount is inside the bill's band (a tenth either
- * way). The window opens a week before the due date, for a bill paid early.
+ * way). The window opens two weeks before the due date, for a bill paid early.
  */
 export function billPaid(
   bill: AlertBill,
@@ -125,7 +126,7 @@ export function billPaid(
   const hi = toDecimal(bill.max ?? bill.amount).times(1.1);
   for (const row of payments) {
     const when = fromIso(row.date.slice(0, 10));
-    if (!when || daysBetween(when, due) < -WINDOW_DAYS || daysBetween(when, today) > 0) continue;
+    if (!when || daysBetween(when, due) < -EARLY_DAYS || daysBetween(when, today) > 0) continue;
     if (bill.id && row.bill_id === bill.id) return true;
     const names = [normName(row.destination_name), normName(row.description)];
     const named =

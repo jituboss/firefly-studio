@@ -10,6 +10,19 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+### Fixed
+
+- **A bill paid early is no longer reported overdue.** The payment window now opens two weeks before the due date
+  (was one), so a utility paid ten days ahead of its expected date is that cycle's payment.
+- **Subscriptions: a pause or a lump sum no longer hides a charge that is running again.** When the whole history
+  does not fit a rhythm, the newest few charges are judged on their own. Finds a monthly charge that resumed after months off
+  (and reports it overdue when the next one has not come), and a loan paid monthly after a one-off lump sum to the same account.
+
+### Added
+
+- `report` `compare` takes `same_span`: a month in progress is compared with the same number of days of the other period
+  (1–9 Dec against 1–9 Nov) instead of the whole of it.
+
 ## [0.21.0] - 2026-12-09
 
 **Agent reports now match what the owner means.** Found by running the Agents API side by side with an

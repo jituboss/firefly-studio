@@ -246,14 +246,28 @@ export function detectSubscriptions(
 
   for (const group of groups.values()) {
     if (ignored.has(normName(group.payee))) continue;
-    const days = [...group.days.entries()].sort(([a], [b]) => a.localeCompare(b));
+    let days = [...group.days.entries()].sort(([a], [b]) => a.localeCompare(b));
     if (days.length < 2) continue;
+    const gapsOf = (list: typeof days) =>
+      list.slice(1).map(([d], i) => dayNumber(fromIso(d)!) - dayNumber(fromIso(list[i]![0])!));
+    let gaps = gapsOf(days);
+
+    let cadence = cadenceOf(gaps, percent, minOccurrences);
+    if (!cadence) {
+      // A pause (a loan skipped for months) or a one-off payment to the same payee breaks the whole
+      // history but not the newest run: judge the last few charges on their own.
+      const needed = Math.max(2, minOccurrences - 1);
+      for (let take = Math.min(gaps.length - 1, 8); take >= needed && !cadence; take -= 1) {
+        cadence = cadenceOf(gaps.slice(-take), percent, minOccurrences);
+        if (cadence) {
+          days = days.slice(-(take + 1));
+          gaps = gapsOf(days);
+        }
+      }
+    }
+    if (!cadence) continue;
     const ymds = days.map(([d]) => fromIso(d)!);
     const amounts = days.map(([, v]) => v);
-    const gaps = ymds.slice(1).map((d, i) => dayNumber(d) - dayNumber(ymds[i]!));
-
-    const cadence = cadenceOf(gaps, percent, minOccurrences);
-    if (!cadence) continue;
     if (
       days.length < Math.max(MIN_BY_CADENCE[cadence], cadence === 'yearly' ? 2 : minOccurrences)
     ) {

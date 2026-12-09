@@ -205,6 +205,11 @@ export const schemas = {
       .describe(
         'Spending reports leave out payments to a card (withdrawals to a card liability, and any category the owner marked as not spending), because the purchases already counted. Set this to count them.',
       ),
+    same_span: flag
+      .default(false)
+      .describe(
+        '`compare` of a month still in progress: compare only the same number of days of the other period (1–18 Dec against 1–18 Nov), not the whole of it.',
+      ),
     limit: z.coerce.number().int().min(1).max(50).default(10),
   }),
 

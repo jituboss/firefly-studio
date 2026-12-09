@@ -144,6 +144,15 @@ export function previousSpan(range: AgentRange): AgentRange {
   return { start: toIso(start), end: toIso(end), label: describeRange(toIso(start), toIso(end)) };
 }
 
+/** The first `scope`-many days of `other`: a month in progress against the same stretch of the last one. */
+export function clipToSpan(other: AgentRange, scope: { start: string; end: string }): AgentRange {
+  const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+  const length = days(scope.start, scope.end);
+  if (days(other.start, other.end) <= length) return other;
+  const end = toIso(addDaysYmd(fromIso(other.start)!, length));
+  return { start: other.start, end, label: describeRange(other.start, end) };
+}
+
 /** The first day of the month `back` months before `today`'s month. */
 export function monthStartBack(today: Ymd, back: number): Ymd {
   const index = today.y * 12 + (today.m - 1) - back;
