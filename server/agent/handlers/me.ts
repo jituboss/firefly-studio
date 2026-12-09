@@ -23,6 +23,7 @@ export async function me(ctx: AgentContext) {
         plain_notes: s.plainNotes,
         rate_limit_per_minute: s.perMinute,
         default_account: s.defaultAccount,
+        adjust_mode: s.adjustMode,
         firefly: connection
           ? { connection: connection.label, primary_currency: connection.primaryCurrency }
           : null,

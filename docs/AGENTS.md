@@ -104,22 +104,22 @@ and `year:YYYY`. Or give explicit `start` and `end` (they win). "Today" is the o
 Every report answers with `data` (structured, to the cent) and a `message` that is ready to relay,
 so an agent never needs to add up or annualise anything.
 
-| `report`      | What it gives                                                                                                   |
-| ------------- | --------------------------------------------------------------------------------------------------------------- |
-| `balances`    | asset balances only, split into `spendable` and `savings` (by account role), with totals                        |
-| `spending`    | total spent and by category; filterable and groupable (below)                                                   |
-| `income`      | total earned and by source; filterable and groupable                                                            |
-| `top_payees`  | where the money went, largest first; filterable                                                                 |
-| `cashflow`    | income, spending and net for the period, by month                                                               |
-| `budgets`     | per budget: `limit` (budgeted), `spent`, `left`, `overspent`, `usage`, and its `auto_budget` type               |
-| `dues`        | card payments due by `end` (default 30 days): owed, limit, available, due day; `bills_due` lists the bills too  |
-| `bills`       | the bills and subscriptions, with their yearly cost                                                             |
-| `liabilities` | every active liability: cards (owed, `limit`, `available`, due day) and loans/mortgages apart, with totals      |
-| `networth`    | assets minus what is owed, each account, what is included and what is left out (inactive, or not counted)       |
+| `report`      | What it gives                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `balances`    | asset balances only, split into `spendable` and `savings` (by account role), with totals                                                                     |
+| `spending`    | total spent and by category; filterable and groupable (below)                                                                                                |
+| `income`      | total earned and by source; filterable and groupable                                                                                                         |
+| `top_payees`  | where the money went, largest first; filterable                                                                                                              |
+| `cashflow`    | income, spending and net for the period, by month                                                                                                            |
+| `budgets`     | per budget: `limit` (budgeted), `spent`, `left`, `overspent`, `usage`, and its `auto_budget` type                                                            |
+| `dues`        | card payments due by `end` (default 30 days): owed, limit, available, due day; `bills_due` lists the bills too                                               |
+| `bills`       | the bills and subscriptions, with their yearly cost                                                                                                          |
+| `liabilities` | every active liability: cards (owed, `limit`, `available`, due day) and loans/mortgages apart, with totals                                                   |
+| `networth`    | assets minus what is owed, each account, what is included and what is left out (inactive, or not counted)                                                    |
 | `compare`     | one period against another (`range` vs `against`, default the period before; `same_span` clips it to the same number of days): totals and the biggest movers |
-| `monthly`     | month by month for the last `months` (default 12); with `what: "card_dues"`, each card's balance owed per month |
-| `annual`      | each active bill's cost per month and per year, and the totals                                                  |
-| `inactive`    | bills that were deactivated and recurring charges that stopped, and what that saves a month                     |
+| `monthly`     | month by month for the last `months` (default 12); with `what: "card_dues"`, each card's balance owed per month                                              |
+| `annual`      | each active bill's cost per month and per year, and the totals                                                                                               |
+| `inactive`    | bills that were deactivated and recurring charges that stopped, and what that saves a month                                                                  |
 
 `spending` and `income` (and `top_payees`) accept `category`, `payee`, `budget` and `account` in any
 combination, and `group_by` (`category`, `payee`, `budget`, `account` or `month`). Names are resolved the way

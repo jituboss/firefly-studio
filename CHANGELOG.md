@@ -10,6 +10,8 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-09
+
 ### Fixed
 
 - **A bill paid early is no longer reported overdue.** The payment window now opens two weeks before the due date
@@ -20,6 +22,7 @@ Each released version is published to Docker Hub as
 
 ### Added
 
+- `me` shows `adjust_mode` (`plug` or `reconcile`), so an agent can tell how its balance corrections will be booked.
 - `report` `compare` takes `same_span`: a month in progress is compared with the same number of days of the other period
   (1–9 Dec against 1–9 Nov) instead of the whole of it.
 
