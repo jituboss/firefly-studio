@@ -1,5 +1,6 @@
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { ComboField } from '@/components/agents/combo-field';
 import { SCOPES, SCOPE_INFO, formatLiabilities, type AgentSettings } from '@/lib/agent/scopes';
 
 /** The fields both the "new agent" and the "agent settings" forms share. Plain inputs: usable from either. */
@@ -273,30 +274,36 @@ export function SettingsFields({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor={id('adjustUpSource')}>Balance goes up: deposit from</Label>
-              <Input
+              <ComboField
                 id={id('adjustUpSource')}
                 name="adjustUpSource"
-                maxLength={100}
+                endpoint="accounts"
+                types="Revenue account"
                 placeholder="A revenue account"
+                label="Balance goes up: deposit from"
                 defaultValue={settings.adjustUpSource ?? ''}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={id('adjustDownDestination')}>Balance goes down: withdraw to</Label>
-              <Input
+              <ComboField
                 id={id('adjustDownDestination')}
                 name="adjustDownDestination"
-                maxLength={100}
+                endpoint="accounts"
+                types="Expense account"
                 placeholder="An expense account"
+                label="Balance goes down: withdraw to"
                 defaultValue={settings.adjustDownDestination ?? ''}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={id('adjustCategory')}>Category</Label>
-              <Input
+              <ComboField
                 id={id('adjustCategory')}
                 name="adjustCategory"
-                maxLength={100}
+                endpoint="categories"
+                placeholder="Category"
+                label="Category"
                 defaultValue={settings.adjustCategory}
               />
             </div>

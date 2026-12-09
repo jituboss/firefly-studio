@@ -10,6 +10,19 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-09
+
+### Fixed
+
+- **Saving an agent's settings now shows what was saved.** The form is uncontrolled, and React resets it after the save;
+  a dropdown or checkbox then went back to the old value until the page was reloaded. The form remounts with the saved
+  values.
+
+### Added
+
+- **Balance corrections: autocomplete.** "Deposit from" suggests your revenue accounts, "withdraw to" your expense
+  accounts and "Category" your categories as you type. A new name is still accepted.
+
 ## [0.21.1] - 2026-12-09
 
 ### Fixed

@@ -44,6 +44,10 @@ export function AgentSettingsPanel({
   );
   const [tested, test, testing] = useActionState<TestState, FormData>(testAgentAction, {});
   const paused = agent.status === 'paused';
+  // The fields are uncontrolled. React resets a form after its action, and a <select> or a checkbox does not take the new
+  // `defaultValue` that arrives with the refreshed page, so the old value showed until a reload. A new key remounts the form
+  // with what was saved.
+  const formKey = JSON.stringify([agent.label, agent.settings]);
 
   return (
     <div className="space-y-8">
@@ -75,7 +79,7 @@ export function AgentSettingsPanel({
         </form>
       </section>
 
-      <form action={save} className="bg-card space-y-6 rounded-2xl border p-6">
+      <form key={formKey} action={save} className="bg-card space-y-6 rounded-2xl border p-6">
         <input type="hidden" name="agentId" value={agent.id} />
         <input type="hidden" name="status" value={agent.status} />
         <h2 className="font-semibold">Settings</h2>
