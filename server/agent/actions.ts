@@ -14,7 +14,7 @@ import {
   isScope,
   MAX_PER_MINUTE,
   MAX_WINDOW_DAYS,
-  parseDueDays,
+  parseLiabilities,
   type AgentSettings,
 } from '@/lib/agent/scopes';
 import { buildContext, ownerOf } from './context';
@@ -62,10 +62,10 @@ function settingsFrom(formData: FormData): { settings: AgentSettings } | { error
   if (!Number.isFinite(perMinute) || perMinute < 1 || perMinute > MAX_PER_MINUTE) {
     return { error: `Requests per minute is 1 to ${MAX_PER_MINUTE}.` };
   }
-  const due = parseDueDays(String(formData.get('cardDueDays') ?? ''));
-  if (!due.ok) {
+  const parsedLiabilities = parseLiabilities(String(formData.get('liabilities') ?? ''));
+  if (!parsedLiabilities.ok) {
     return {
-      error: `Card due days: “${due.line}” is not like “Gold Card: 15” (a day from 1 to 31).`,
+      error: `Cards and loans: “${parsedLiabilities.line}” is not like “Gold Card: card, limit 500000, due 15”.`,
     };
   }
   const number = (key: string) => {
@@ -81,7 +81,10 @@ function settingsFrom(formData: FormData): { settings: AgentSettings } | { error
       unusualMultiple: number('unusualMultiple'),
       unusualFloor: text(formData, 'unusualFloor').replace(/,/g, '') || undefined,
       bigAmount: text(formData, 'bigAmount').replace(/,/g, '') || undefined,
-      cardDueDays: due.days,
+      liabilities: parsedLiabilities.profiles,
+      paymentCategories: String(formData.get('paymentCategories') ?? ''),
+      ignoredPayees: String(formData.get('ignoredPayees') ?? ''),
+      unusualExcludePayees: String(formData.get('unusualExcludePayees') ?? ''),
       scopes,
       windowDays,
       amountCeiling: ceiling || null,

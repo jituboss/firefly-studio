@@ -200,6 +200,11 @@ export const schemas = {
       .enum(['cashflow', 'card_dues'])
       .default('cashflow')
       .describe('`monthly`: income/spending/net per month, or each card’s balance owed per month.'),
+    include_card_payments: flag
+      .default(false)
+      .describe(
+        'Spending reports leave out payments to a card (withdrawals to a card liability, and any category the owner marked as not spending), because the purchases already counted. Set this to count them.',
+      ),
     limit: z.coerce.number().int().min(1).max(50).default(10),
   }),
 

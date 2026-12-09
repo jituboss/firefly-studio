@@ -1,6 +1,6 @@
 import { daysBetween, fromIso, toIso, type Ymd } from '@/lib/ingest/dates';
 import { normName } from '@/lib/ingest/canon';
-import { type Decimal, toDecimal } from '@/lib/money';
+import { type Decimal, formatMoney, toDecimal } from '@/lib/money';
 import { lastDayOfMonth } from './ranges';
 import type { SplitRow } from './ledger-math';
 
@@ -50,7 +50,11 @@ export interface Finding {
 }
 
 export interface AlertBill {
+  id?: string;
   name: string;
+  /** Firefly's band for what the bill costs. */
+  min?: string;
+  max?: string;
   /** The next date Firefly expects it, or null. */
   nextExpected: string | null;
   amount: string;
@@ -84,16 +88,52 @@ export interface AlertInput {
   spendToday: readonly SplitRow[];
   /** Earlier withdrawals, to learn what each payee usually costs. */
   history: readonly SplitRow[];
+  /** Recent withdrawals and transfers: a bill with a matching one has been paid. */
+  payments?: readonly SplitRow[];
+  /** Payees never reported as unusual (catch-all accounts). */
+  excludePayees?: readonly string[];
   /** An amount in the primary currency, or null when there is no rate. */
   toPrimary(amount: string, currency: string): Decimal | null;
 }
 
 const money = (v: Decimal | string) => toDecimal(v).toFixed(2);
+const fmt = (v: Decimal | string, currency: string) =>
+  formatMoney(toDecimal(v).toFixed(2), { currency });
 
 function median(values: Decimal[]): Decimal {
   const sorted = [...values].sort((a, b) => a.cmp(b));
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid]! : sorted[mid - 1]!.plus(sorted[mid]!).div(2);
+}
+
+const WINDOW_DAYS = 7;
+
+/**
+ * Has this bill been paid since its due date? Firefly only knows a payment when the withdrawal
+ * was linked to the bill; owners often did not link it, so a withdrawal also counts when it is to
+ * a payee that is named like the bill and the amount is inside the bill's band (a tenth either
+ * way). The window opens a week before the due date, for a bill paid early.
+ */
+export function billPaid(
+  bill: AlertBill,
+  due: Ymd,
+  today: Ymd,
+  payments: readonly SplitRow[],
+): boolean {
+  const key = normName(bill.name);
+  const lo = toDecimal(bill.min ?? bill.amount).times(0.9);
+  const hi = toDecimal(bill.max ?? bill.amount).times(1.1);
+  for (const row of payments) {
+    const when = fromIso(row.date.slice(0, 10));
+    if (!when || daysBetween(when, due) < -WINDOW_DAYS || daysBetween(when, today) > 0) continue;
+    if (bill.id && row.bill_id === bill.id) return true;
+    const names = [normName(row.destination_name), normName(row.description)];
+    const named =
+      key.length >= 3 && names.some((n) => n.length >= 3 && (n.includes(key) || key.includes(n)));
+    const value = toDecimal(row.amount).abs();
+    if (named && value.gte(lo) && value.lte(hi)) return true;
+  }
+  return false;
 }
 
 /** The next date on or after `today` that falls on `day` of a month (clamped to the month's end). */
@@ -113,6 +153,7 @@ export function buildAlerts(input: AlertInput): Finding[] {
     if (!due) continue;
     const days = daysBetween(due, today);
     if (days > t.billsDays || days < -14) continue;
+    if (days <= 0 && billPaid(bill, due, today, input.payments ?? [])) continue;
     findings.push({
       kind: 'bill_due',
       severity: days <= 0 ? 'high' : 'warn',
@@ -122,7 +163,7 @@ export function buildAlerts(input: AlertInput): Finding[] {
           : days === 0
             ? `${bill.name} is due today`
             : `${bill.name} is due in ${days} day${days === 1 ? '' : 's'}`,
-      detail: `Expected ${toIso(due)}, about ${money(bill.amount)} ${bill.currency}. Not yet paid.`,
+      detail: `Expected ${toIso(due)}, about ${fmt(bill.amount, bill.currency)}.${days < 0 ? ' No matching payment found since then.' : ''}`,
       amount: money(bill.amount),
       currency: bill.currency,
       links: [{ label: 'Bills', path: '/bills' }],
@@ -141,7 +182,7 @@ export function buildAlerts(input: AlertInput): Finding[] {
         days === 0
           ? `${card.name} payment is due today`
           : `${card.name} payment is due in ${days} day${days === 1 ? '' : 's'}`,
-      detail: `${money(card.owed)} ${card.currency} owed; due ${toIso(due)}.`,
+      detail: `${fmt(card.owed, card.currency)} owed; due ${toIso(due)}.`,
       amount: money(card.owed),
       currency: card.currency,
       links: [{ label: 'Accounts', path: '/accounts' }],
@@ -163,15 +204,17 @@ export function buildAlerts(input: AlertInput): Finding[] {
         ? `${budget.name} is over budget`
         : `${budget.name} is ${Math.round(used)}% spent`,
       detail: over
-        ? `Spent ${money(spent)} of ${money(limit)} ${budget.currency}, ${money(spent.minus(limit))} over.`
-        : `Spent ${money(spent)} of ${money(limit)} ${budget.currency} with ${Math.round(elapsed)}% of the month gone.`,
+        ? `Spent ${fmt(spent, budget.currency)} of ${fmt(limit, budget.currency)}, ${fmt(spent.minus(limit), budget.currency)} over.`
+        : `Spent ${fmt(spent, budget.currency)} of ${fmt(limit, budget.currency)} with ${Math.round(elapsed)}% of the month gone.`,
       amount: money(spent),
       currency: budget.currency,
       links: [{ label: 'Budgets', path: '/budgets' }],
     });
   }
 
-  // Unusual spending: against what the payee usually costs, or simply big.
+  // Unusual spending: against what the payee usually costs, or simply big. Catch-all payees are
+  // skipped, and when a payee has several, the one furthest from usual is the one reported.
+  const skip = new Set((input.excludePayees ?? []).map((n) => normName(n)));
   const usual = new Map<string, Decimal[]>();
   for (const row of input.history) {
     const value = input.toPrimary(row.amount, row.currency_code);
@@ -181,7 +224,9 @@ export function buildAlerts(input: AlertInput): Finding[] {
   }
   const floor = toDecimal(t.unusualFloor);
   const big = toDecimal(t.bigAmount);
+  const best = new Map<string, { finding: Finding; ratio: number }>();
   for (const row of input.spendToday) {
+    if (skip.has(normName(row.destination_name))) continue;
     const value = input.toPrimary(row.amount, row.currency_code)?.abs();
     if (!value) continue;
     const payee = row.destination_name ?? 'Unknown';
@@ -191,18 +236,26 @@ export function buildAlerts(input: AlertInput): Finding[] {
     const isUnusual =
       !!typical && typical.gt(0) && value.gte(typical.times(t.unusualMultiple)) && value.gte(floor);
     if (!isBig && !isUnusual) continue;
-    findings.push({
+    const ratio =
+      typical && typical.gt(0) ? value.div(typical).toNumber() : value.div(big).toNumber();
+    const finding: Finding = {
       kind: 'unusual_spend',
       severity: isBig ? 'high' : 'warn',
-      title: `${money(value)} ${input.primaryCurrency} at ${payee}`,
+      title: `${fmt(value, input.primaryCurrency)} at ${payee}`,
       detail: isUnusual
-        ? `About ${value.div(typical!).toNumber().toFixed(1)}× what ${payee} usually costs (usually ${money(typical!)}).`
-        : `A single spend of ${money(value)} ${input.primaryCurrency}, at or above ${money(big)}.`,
+        ? `About ${ratio.toFixed(1)}× what ${payee} usually costs (usually ${fmt(typical!, input.primaryCurrency)}).`
+        : `A single spend of ${fmt(value, input.primaryCurrency)}, at or above ${fmt(big, input.primaryCurrency)}.`,
       amount: money(value),
       currency: input.primaryCurrency,
       links: [{ label: 'Transactions', path: '/transactions' }],
-    });
+    };
+    const key = normName(row.destination_name) || payee;
+    const hit = best.get(key);
+    if (!hit || ratio > hit.ratio) best.set(key, { finding, ratio });
   }
+  findings.push(
+    ...[...best.values()].sort((a, b) => b.ratio - a.ratio).map((entry) => entry.finding),
+  );
 
   const rank = { high: 0, warn: 1, info: 2 } as const;
   return findings.sort((a, b) => rank[a.severity] - rank[b.severity]);

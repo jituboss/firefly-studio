@@ -4,7 +4,8 @@ import { buildAlerts, type AlertCard, type AlertThresholds } from '@/lib/agent/a
 import { monthStartBack, lastDayOfMonth } from '@/lib/agent/ranges';
 import type { ToolInput } from '@/lib/agent/tools';
 import { addDaysYmd, fromIso, toIso } from '@/lib/ingest/dates';
-import { accountBucket, moneyKind } from '@/lib/account-summary';
+import { accountBucket } from '@/lib/account-summary';
+import { classifyLiability } from '@/lib/agent/liabilities';
 import { buildRateTable } from '@/lib/budget-currency';
 import { convert } from '@/lib/fx';
 import { buildBudgetReport } from '@/lib/reports';
@@ -41,20 +42,24 @@ export async function alerts(ctx: AgentContext, input: ToolInput<'alerts'>) {
   const monthStart = toIso(monthStartBack(date, 0));
   const monthEnd = toIso({ ...date, d: lastDayOfMonth(date.y, date.m) });
 
-  const [bills, accounts, rateRows, budgetChart, spendToday] = await Promise.all([
-    // Firefly answers "next expected" relative to the start of the range, so ask from two weeks
-    // back: a bill that was due and not paid shows its past date instead of the next one.
-    ctx.run(() =>
-      getBillsInRange({
-        start: toIso(addDaysYmd(date, -14)),
-        end: toIso(addDaysYmd(date, thresholds.billsDays)),
-      }),
-    ),
-    ctx.run(() => getNetWorthAccounts()),
-    ctx.run(() => getExchangeRates()),
-    ctx.run(() => getBudgetOverviewChart({ start: monthStart, end: monthEnd })),
-    loadHistory(ctx, { start: iso, end: iso, type: 'withdrawal' }),
-  ]);
+  const [bills, accounts, rateRows, budgetChart, spendToday, recentWithdrawals, recentTransfers] =
+    await Promise.all([
+      // Firefly answers "next expected" relative to the start of the range, so ask from two weeks
+      // back: a bill that was due and not paid shows its past date instead of the next one.
+      ctx.run(() =>
+        getBillsInRange({
+          start: toIso(addDaysYmd(date, -14)),
+          end: toIso(addDaysYmd(date, thresholds.billsDays)),
+        }),
+      ),
+      ctx.run(() => getNetWorthAccounts()),
+      ctx.run(() => getExchangeRates()),
+      ctx.run(() => getBudgetOverviewChart({ start: monthStart, end: monthEnd })),
+      loadHistory(ctx, { start: iso, end: iso, type: 'withdrawal' }),
+      // Payments since just before the oldest due date a bill can be reported on.
+      loadHistory(ctx, { start: toIso(addDaysYmd(date, -24)), end: iso, type: 'withdrawal' }, 10),
+      loadHistory(ctx, { start: toIso(addDaysYmd(date, -24)), end: iso, type: 'transfer' }, 10),
+    ]);
   const rates = buildRateTable(rateRows.data);
   const history = spendToday.rows.length
     ? await loadHistory(
@@ -68,13 +73,13 @@ export async function alerts(ctx: AgentContext, input: ToolInput<'alerts'>) {
       )
     : { rows: [], truncated: false };
 
-  const dueDays = new Map(Object.entries(s.cardDueDays).map(([n, d]) => [n.toLowerCase(), d]));
   const cards: AlertCard[] = accounts
     .filter(
       (a) =>
         accountBucket(a.attributes.type) === 'money' &&
         a.attributes.active !== false &&
-        moneyKind(a) === 'credit',
+        classifyLiability(a, s.liabilities).kind === 'card' &&
+        (a.attributes.type === 'liabilities' || a.attributes.account_role === 'ccAsset'),
     )
     .map((a) => ({
       name: a.attributes.name,
@@ -82,7 +87,7 @@ export async function alerts(ctx: AgentContext, input: ToolInput<'alerts'>) {
         .negated()
         .toString(),
       currency: (a.attributes.currency_code ?? currency).toUpperCase(),
-      dueDay: dueDays.get(a.attributes.name.toLowerCase()) ?? null,
+      dueDay: classifyLiability(a, s.liabilities).dueDay,
     }));
 
   const budgets = buildBudgetReport(budgetChart, currency, rates).rows.map((row) => ({
@@ -99,7 +104,10 @@ export async function alerts(ctx: AgentContext, input: ToolInput<'alerts'>) {
     bills: bills.data
       .filter((b) => b.attributes.active && b.attributes.next_expected_match)
       .map((b) => ({
+        id: b.id,
         name: b.attributes.name,
+        min: b.attributes.amount_min,
+        max: b.attributes.amount_max,
         nextExpected: b.attributes.next_expected_match!.slice(0, 10),
         amount: toDecimal(b.attributes.amount_min).plus(b.attributes.amount_max).div(2).toString(),
         currency: (b.attributes.currency_code ?? currency).toUpperCase(),
@@ -108,6 +116,8 @@ export async function alerts(ctx: AgentContext, input: ToolInput<'alerts'>) {
     budgets,
     spendToday: spendToday.rows.map((r) => r.split),
     history: history.rows.map((r) => r.split),
+    payments: [...recentWithdrawals.rows, ...recentTransfers.rows].map((r) => r.split),
+    excludePayees: s.unusualExcludePayees,
     toPrimary: (amount, from) => {
       if (from.toUpperCase() === currency.toUpperCase()) return toDecimal(amount);
       const converted = convert(toDecimal(amount).abs().toString(), from, currency, rates);

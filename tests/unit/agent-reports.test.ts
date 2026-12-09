@@ -10,13 +10,13 @@ import {
   type SplitRow,
 } from '@/lib/agent/ledger-math';
 import { previousSpan, resolveAgentRange } from '@/lib/agent/ranges';
-import { agentSettingsOf, formatDueDays, parseDueDays } from '@/lib/agent/scopes';
+import { agentSettingsOf, formatLiabilities, parseLiabilities } from '@/lib/agent/scopes';
 import { detectSubscriptions, type Charge } from '@/lib/agent/subscriptions';
 import { schemas, TOOLS, TOOL_NAMES } from '@/lib/agent/tools';
 import { addDaysYmd, toIso, type Ymd } from '@/lib/ingest/dates';
 import { buildRates } from '@/lib/fx';
 import { buildBillReport, buildBreakdown, insightTotal } from '@/lib/reports';
-import { type Decimal, toDecimal } from '@/lib/money';
+import { type Decimal, formatMoney, toDecimal } from '@/lib/money';
 import type { Account } from '@/server/firefly/types';
 
 const today: Ymd = { y: 2026, m: 12, d: 9 }; // a Wednesday
@@ -379,8 +379,8 @@ describe('alerts', () => {
       ],
     });
     expect(f.map((x) => [x.title, x.severity])).toEqual([
-      ['12000.00 BDT at Somewhere New', 'high'],
-      ['3500.00 BDT at Gadget Shop', 'warn'],
+      [`${formatMoney('12000.00', { currency: 'BDT' })} at Somewhere New`, 'high'],
+      [`${formatMoney('3500.00', { currency: 'BDT' })} at Gadget Shop`, 'warn'],
     ]);
     // Below the floor, even though 3× the usual.
     const cheap = buildAlerts({
@@ -398,12 +398,16 @@ describe('alerts', () => {
     ).toMatchObject({
       billsDays: 60,
       bigAmount: '10000',
-      cardDueDays: { Gold: 15 },
+      liabilities: { Gold: { kind: 'card', dueDay: 15 } },
     });
-    const parsed = parseDueDays('Gold Card: 15\nTravel 3\n');
-    expect(parsed).toEqual({ ok: true, days: { 'Gold Card': 15, Travel: 3 } });
-    expect(parseDueDays('Gold: 40')).toEqual({ ok: false, line: 'Gold: 40' });
-    expect(formatDueDays({ Gold: 15 })).toBe('Gold: 15');
+    // The older "Gold Card: 15" form still reads, as a card due on the 15th.
+    const parsed = parseLiabilities('Gold Card: 15\nTravel 3\n');
+    expect(parsed).toEqual({
+      ok: true,
+      profiles: { 'Gold Card': { kind: 'card', dueDay: 15 }, Travel: { kind: 'card', dueDay: 3 } },
+    });
+    expect(parseLiabilities('Gold: 40')).toEqual({ ok: false, line: 'Gold: 40' });
+    expect(formatLiabilities({ Gold: { kind: 'card', dueDay: 15 } })).toBe('Gold: card, due 15');
   });
 });
 
@@ -441,7 +445,13 @@ describe('net worth and liabilities', () => {
     account('Old', 'asset', '999', { include_net_worth: false }),
     account('Closed', 'asset', '999', { active: false }),
   ];
-  const sum = summariseAccounts(accounts, 'BDT', rates, { visa: 12 }, today);
+  const sum = summariseAccounts(
+    accounts,
+    'BDT',
+    rates,
+    { visa: { kind: 'card', dueDay: 12 } },
+    today,
+  );
 
   it('net worth is assets minus what is owed, exactly', () => {
     expect(sum.assets.toFixed(2)).toBe('81000.50'); // 50000.50 + 20000 + 100 USD × 110 − 8000.25 is owed, not an asset
@@ -458,13 +468,13 @@ describe('net worth and liabilities', () => {
     expect(sum.loansOwed.toFixed(2)).toBe('300000.00');
     const visa = sum.lines.find((l) => l.name === 'Visa')!;
     expect(visa).toMatchObject({
-      kind: 'credit',
+      type: 'card',
       owed: '1500.00',
       due_day: 12,
       next_due: '2026-12-12',
     });
     expect(sum.lines.find((l) => l.name === 'Home Loan')).toMatchObject({
-      kind: 'loan',
+      type: 'loan',
       due_day: null,
     });
   });

@@ -1,4 +1,6 @@
 import { moneyKind, type MoneyKind } from '@/lib/account-summary';
+import { classifyLiability } from './liabilities';
+import type { LiabilityKind, LiabilityProfile } from './scopes';
 import { convert, type RateTable } from '@/lib/fx';
 import { Decimal, toDecimal } from '@/lib/money';
 import { toIso, type Ymd } from '@/lib/ingest/dates';
@@ -16,12 +18,17 @@ import { money2 } from './ledger-math';
 export interface AccountLine {
   name: string;
   kind: MoneyKind;
+  /** What a liability is: a card, loan, mortgage or other. Null for an asset. */
+  type: LiabilityKind | null;
   side: 'asset' | 'liability';
   currency: string;
   /** Firefly's signed balance, in the account's own currency. */
   balance: string;
   /** What is owed, positive (zero for a card in credit). Only for liabilities. */
   owed: string | null;
+  /** Cards: the credit limit the owner set, and what is left of it. */
+  limit: string | null;
+  available: string | null;
   due_day: number | null;
   next_due: string | null;
 }
@@ -45,16 +52,19 @@ export function summariseAccounts(
   accounts: readonly Account[],
   currency: string,
   rates: RateTable,
-  dueDays: Readonly<Record<string, number>>,
+  profiles: Readonly<Record<string, LiabilityProfile>>,
   today: Ymd,
+  /** Count every active account, whether or not Firefly includes it in net worth. */
+  options: { allActive?: boolean } = {},
 ): AccountsSummary {
   const target = currency.toUpperCase();
-  const days = new Map(Object.entries(dueDays).map(([n, d]) => [n.toLowerCase(), d]));
   const money = accounts.filter(
     (a) => a.attributes.type === 'asset' || a.attributes.type === 'liabilities',
   );
   const counted = money.filter(
-    (a) => a.attributes.active !== false && a.attributes.include_net_worth !== false,
+    (a) =>
+      a.attributes.active !== false &&
+      (options.allActive || a.attributes.include_net_worth !== false),
   );
   const lines: AccountLine[] = [];
   const converted: (Decimal | null)[] = [];
@@ -68,7 +78,8 @@ export function summariseAccounts(
     const own = (a.attributes.currency_code ?? target).toUpperCase();
     const balance = a.attributes.current_balance ?? '0';
     const kind = moneyKind(a);
-    const owing = kind === 'credit' || kind === 'loan';
+    const owing = a.attributes.type === 'liabilities' || a.attributes.account_role === 'ccAsset';
+    const klass = owing ? classifyLiability(a, profiles) : null;
     let inTarget: Decimal | null = toDecimal(balance);
     if (own !== target) {
       const value = convert(balance, own, target, rates);
@@ -76,14 +87,21 @@ export function summariseAccounts(
       if (inTarget) from.add(own);
       else notConverted.push({ name: a.attributes.name, currency: own, balance: money2(balance) });
     }
-    const day = days.get(a.attributes.name.toLowerCase()) ?? null;
+    const day = klass?.dueDay ?? null;
+    const owedHere = owing ? Decimal.max(0, toDecimal(balance).negated()) : null;
     lines.push({
       name: a.attributes.name,
       kind,
+      type: klass?.kind ?? null,
       side: owing ? 'liability' : 'asset',
       currency: own,
       balance: money2(balance),
-      owed: owing ? money2(Decimal.max(0, toDecimal(balance).negated())) : null,
+      owed: owedHere ? money2(owedHere) : null,
+      limit: klass?.kind === 'card' && klass.limit ? money2(klass.limit) : null,
+      available:
+        klass?.kind === 'card' && klass.limit && owedHere
+          ? money2(Decimal.max(0, toDecimal(klass.limit).minus(owedHere)))
+          : null,
       due_day: day,
       next_due: day ? toIso(nextDueDate(today, day)) : null,
     });
@@ -91,7 +109,7 @@ export function summariseAccounts(
     if (!inTarget) continue;
     if (owing) {
       const owed = inTarget.negated();
-      if (kind === 'credit') cardsOwed = cardsOwed.plus(Decimal.max(0, owed));
+      if (klass?.kind === 'card') cardsOwed = cardsOwed.plus(Decimal.max(0, owed));
       else loansOwed = loansOwed.plus(Decimal.max(0, owed));
     } else {
       assets = assets.plus(inTarget);

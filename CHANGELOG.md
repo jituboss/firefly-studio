@@ -10,6 +10,41 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-09
+
+**Agent reports now match what the owner means.** Found by running the Agents API side by side with an
+independent computation on a real ledger; each affected report now agrees with it. Additive within `/v1`;
+no migration; the MCP endpoint keeps working.
+
+### Fixed
+
+- **Card payments no longer count as spending.** `spending`, `top_payees`, `cashflow`, `compare` and `monthly`
+  leave out withdrawals to one of the owner's cards (and any category the owner marks as not spending), because the
+  purchases already counted. The answer says what was left out; `include_card_payments` counts them. `top_payees`
+  no longer lists the owner's cards.
+- **`cashflow` agrees with `income` and `spending`**, to the cent. Anything that could not be converted is
+  listed with its amount instead of being dropped.
+- **Cards are no longer classed as loans.** The owner says what each liability is (card, loan, mortgage, other),
+  with a credit limit and due day; otherwise Studio goes by Firefly's type and the word “card”. `liabilities`
+  lists every active liability (cards with owed, limit, available and due day; loans apart); `dues` is now card
+  payments due, with `bills_due` alongside. `balances` is asset balances only, split spendable and savings.
+- **`budgets` includes every budget with a limit**, including one with no spending, and counts its limit.
+- **Subscriptions:** found loan and mortgage payments, interest that changes a little each month, and a price rise on
+  a foreign-currency charge; charges that stopped are reported sooner; three payments two weeks apart are no longer a
+  fortnightly subscription (weekly needs 6, fortnightly 4); the owner can ignore a payee.
+- **Alerts:** an overdue bill that was paid (matched by payee, amount and date) is not reported; `unusual_spend`
+  reports the largest ratio per payee and skips catch-all payees the owner lists; amounts are formatted with the
+  currency symbol and thousands separators.
+- `usage` and `percent` figures are rounded to one decimal; `bills` returns `repeat_freq` and `next_expected`
+  (YYYY-MM-DD) in snake_case.
+
+### Added
+
+- `external_id` on an entry in `record` and `record_many`: stored on the Firefly transaction and used first for
+  duplicate detection.
+- Agent settings: cards and loans, categories that are not spending, payees never reported as recurring,
+  payees never reported as unusual. The older “card: due day” setting still reads.
+
 ## [0.20.0] - 2026-12-09
 
 **Agents can write everything, too.** Balance corrections work without Firefly's reconciliation account, a

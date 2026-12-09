@@ -62,6 +62,8 @@ export interface DetectOptions {
   tolerancePercent?: number;
   /** Names of recurring transactions the owner already set up in Firefly. */
   recurrences?: readonly string[];
+  /** Payees the owner never wants reported. */
+  ignore?: readonly string[];
 }
 
 export interface Series {
@@ -73,7 +75,9 @@ export interface Series {
   last_amount: string;
   last_charged: string;
   next_expected: string;
-  /** `active`; `overdue` (a charge is late); `stopped` (more than three cadences without one). */
+  /** `steady`: the same amount each time; `drifting`: changes a little each time (interest on a falling balance). */
+  amount_pattern: 'steady' | 'drifting';
+  /** `active`; `overdue` (a charge is late); `stopped` (more than 2½ cadences without one). */
   status: 'active' | 'overdue' | 'stopped';
   /** The owner already has an active Firefly bill or recurring transaction for it. */
   tracked: boolean;
@@ -140,6 +144,32 @@ export function nextAfter(last: Ymd, cadence: Cadence): Ymd {
   }
 }
 
+/**
+ * A short cadence is easy to hit by chance (any three payments about two weeks apart look like a
+ * fortnightly charge), so weekly and fortnightly series need more evidence than a monthly one.
+ */
+const MIN_BY_CADENCE: Record<Cadence, number> = {
+  weekly: 6,
+  fortnightly: 4,
+  monthly: 3,
+  quarterly: 3,
+  yearly: 2,
+};
+
+/** Amounts that move a little each time, never a lot: each change within 12%, typically within 5%. */
+function drifts(amounts: Decimal[]): boolean {
+  if (amounts.length < 4) return false;
+  const steps = amounts.slice(1).map((v, i) =>
+    v
+      .minus(amounts[i]!)
+      .abs()
+      .div(amounts[i]!.isZero() ? 1 : amounts[i]!)
+      .toNumber(),
+  );
+  const sorted = [...steps].sort((a, b) => a - b);
+  return Math.max(...steps) <= 0.12 && sorted[Math.floor(sorted.length / 2)]! <= 0.05;
+}
+
 const toleranceDays = (cadence: Cadence, percent: number) =>
   Math.max(2, Math.min(20, (NOMINAL[cadence] * percent) / 100));
 
@@ -203,6 +233,7 @@ export function detectSubscriptions(
     groups.set(key, group);
   }
 
+  const ignored = new Set((options.ignore ?? []).map((n) => normName(n)).filter(Boolean));
   const activeBills = bills.filter((b) => b.active);
   const trackedNames = [
     ...activeBills.map((b) => ({ name: b.name, id: b.id })),
@@ -214,6 +245,7 @@ export function detectSubscriptions(
   const missed: Missed[] = [];
 
   for (const group of groups.values()) {
+    if (ignored.has(normName(group.payee))) continue;
     const days = [...group.days.entries()].sort(([a], [b]) => a.localeCompare(b));
     if (days.length < 2) continue;
     const ymds = days.map(([d]) => fromIso(d)!);
@@ -222,11 +254,20 @@ export function detectSubscriptions(
 
     const cadence = cadenceOf(gaps, percent, minOccurrences);
     if (!cadence) continue;
-    if (days.length < (cadence === 'yearly' ? 2 : minOccurrences)) continue;
+    if (
+      days.length < Math.max(MIN_BY_CADENCE[cadence], cadence === 'yearly' ? 2 : minOccurrences)
+    ) {
+      continue;
+    }
 
     const recent = amounts.slice(-8);
-    const allowed = recent.length >= 6 ? 3 : 2;
-    if (clusters(recent, AMOUNT_TOLERANCE) > allowed) continue;
+    const short = cadence === 'weekly' || cadence === 'fortnightly';
+    const allowed = short ? 2 : recent.length >= 6 ? 3 : 2;
+    let pattern: Series['amount_pattern'] = 'steady';
+    if (clusters(recent, AMOUNT_TOLERANCE) > allowed) {
+      if (short || !drifts(recent)) continue;
+      pattern = 'drifting';
+    }
 
     const last = amounts[amounts.length - 1]!;
     // A change: the newest run of equal amounts differs from what came before it.
@@ -248,7 +289,7 @@ export function detectSubscriptions(
     const grace = Math.max(3, Math.round(nominal * 0.1));
     const late = dayNumber(today) - dayNumber(next);
     const status: Series['status'] =
-      sinceLast > nominal * 3 ? 'stopped' : late > grace ? 'overdue' : 'active';
+      sinceLast > nominal * 2.5 ? 'stopped' : late > grace ? 'overdue' : 'active';
 
     const key = normName(group.payee);
     const match = trackedNames.find((t) => {
@@ -268,6 +309,7 @@ export function detectSubscriptions(
       last_amount: money(last),
       last_charged: toIso(lastYmd),
       next_expected: toIso(next),
+      amount_pattern: pattern,
       status,
       tracked,
       bill: billName,
@@ -276,7 +318,7 @@ export function detectSubscriptions(
     };
     series.push(row);
 
-    if (runStart > 0) {
+    if (runStart > 0 && pattern === 'steady') {
       const old = median(amounts.slice(Math.max(0, runStart - 3), runStart));
       if (
         old.gt(0) &&

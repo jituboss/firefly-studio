@@ -3,11 +3,25 @@ import { ok, refused, type EnvelopeBody } from '@/lib/agent/envelope';
 import type { ToolInput } from '@/lib/agent/tools';
 import {
   filterSplits,
+  round1,
   toInsightRows,
   totalsOf,
   money2,
+  withoutCardPayments,
   type GroupBy,
+  type SplitRow,
 } from '@/lib/agent/ledger-math';
+import { cardNames, classifyLiability } from '@/lib/agent/liabilities';
+import {
+  composeFlow,
+  excludedNote,
+  monthsOf,
+  unconvertedOf,
+  unusedBudgets,
+  type ExcludedNote,
+} from '@/lib/agent/report-math';
+import { convert } from '@/lib/fx';
+import { loadSpending } from '../spend';
 import {
   lastDayOfMonth,
   monthStartBack,
@@ -15,37 +29,27 @@ import {
   resolveAgentRange,
 } from '@/lib/agent/ranges';
 import { summariseAccounts } from '@/lib/agent/accounts-report';
-import { moneyKind } from '@/lib/account-summary';
 import { Decimal, toDecimal } from '@/lib/money';
 import {
   getBillsInRange,
+  getBudgetLimitsInRange,
   getBudgetOverviewChart,
-  getCashFlowChart,
   getExpenseByBill,
-  getExpenseByCategoryScoped,
-  getExpenseByDestination,
-  getExpenseTotal,
   getExpenseWithoutBudget,
   getIncomeBySource,
   getIncomeTotal,
 } from '@/server/firefly/report-queries';
 import {
   getAccountBalanceOn,
+  getAccountsSafe,
   getAllBills,
   getBudgets,
   getExchangeRates,
   getNetWorthAccounts,
 } from '@/server/firefly/queries';
 import { resolveReportScope } from '@/lib/report-scope';
-import {
-  buildBillReport,
-  buildBreakdown,
-  buildBudgetReport,
-  buildCashFlow,
-  insightTotal,
-} from '@/lib/reports';
+import { buildBillReport, buildBreakdown, buildBudgetReport, insightTotal } from '@/lib/reports';
 import { buildRateTable } from '@/lib/budget-currency';
-import { accountBucket, summariseNetWorth } from '@/lib/account-summary';
 import { addDaysYmd, toIso } from '@/lib/ingest/dates';
 import { formatMoney } from '@/lib/money';
 import type { AgentContext } from '../context';
@@ -83,61 +87,85 @@ export async function report(ctx: AgentContext, input: ToolInput<'report'>) {
     const money = (amount: string) => formatMoney(amount, { currency });
     const rates = buildRateTable((await getExchangeRates()).data);
     const meta = { period: { start: scope.start, end: scope.end, label: scope.label }, currency };
-    const notes = (r: { convertedCurrencies?: string[]; otherCurrencies?: unknown[] }) => ({
+    const notes = (r: { convertedCurrencies?: string[]; unconvertible?: string[] }) => ({
       converted_from: r.convertedCurrencies ?? [],
-      not_converted: r.otherCurrencies ?? [],
+      not_converted: [] as { currency: string; amount: string }[],
+      ...(r.unconvertible?.length ? { unconvertible_currencies: r.unconvertible } : {}),
     });
+    void notes;
+    const include = input.include_card_payments;
 
     const filtered =
       (input.report === 'spending' || input.report === 'income' || input.report === 'top_payees') &&
       !!(input.category || input.payee || input.budget || input.account || input.group_by);
     if (filtered) {
-      return filteredReport(ctx, input, { scope, currency, rates, money, meta });
+      return filteredReport(ctx, input, { scope, currency, rates, money, meta, include });
     }
 
     switch (input.report) {
       case 'balances': {
-        const accounts = await getNetWorthAccounts();
-        const summary = summariseNetWorth(accounts, currency, rates);
-        const rows = accounts
-          .filter(
-            (a) => accountBucket(a.attributes.type) === 'money' && a.attributes.active !== false,
-          )
-          .map((a) => ({
+        const accounts = (await getNetWorthAccounts()).filter(
+          (a) =>
+            (a.attributes.type === 'asset' || a.attributes.type === 'cash') &&
+            a.attributes.active !== false &&
+            a.attributes.account_role !== 'ccAsset',
+        );
+        let spendable = toDecimal(0);
+        let savings = toDecimal(0);
+        const from = new Set<string>();
+        const skipped: { name: string; currency: string; balance: string }[] = [];
+        const rows = accounts.map((a) => {
+          const own = (a.attributes.currency_code ?? currency).toUpperCase();
+          const balance = a.attributes.current_balance ?? '0';
+          const isSavings = a.attributes.account_role === 'savingAsset';
+          const inTarget = own === currency ? balance : convert(balance, own, currency, rates);
+          if (inTarget === null)
+            skipped.push({ name: a.attributes.name, currency: own, balance: money2(balance) });
+          else {
+            if (own !== currency) from.add(own);
+            if (isSavings) savings = savings.plus(inTarget);
+            else spendable = spendable.plus(inTarget);
+          }
+          return {
             name: a.attributes.name,
+            group: isSavings ? ('savings' as const) : ('spendable' as const),
             type: a.attributes.type,
-            balance: a.attributes.current_balance ?? '0',
-            currency: a.attributes.currency_code ?? currency,
-          }));
+            role: a.attributes.account_role,
+            balance: money2(balance),
+            currency: own,
+          };
+        });
         return done(
           ok(
-            `Net worth is ${money(summary.netWorth)} across ${summary.countedAccounts} accounts.`,
+            `Spendable ${money(spendable.toString())}, savings ${money(savings.toString())} across ${rows.length} account${rows.length === 1 ? '' : 's'}.`,
             {
               currency,
-              net_worth: summary.netWorth,
-              assets: summary.assets,
-              liabilities: summary.liabilities,
+              spendable_total: money2(spendable),
+              savings_total: money2(savings),
+              total: money2(spendable.plus(savings)),
               accounts: rows,
-              converted_from: summary.convertedCurrencies,
-              not_converted: summary.otherCurrencies,
-              rate_as_of: summary.rateAsOf,
+              note: 'Asset accounts only. Cards and loans are in `liabilities`; assets less what is owed is `networth`.',
+              converted_from: [...from].sort(),
+              not_converted: skipped,
             },
           ),
         );
       }
       case 'spending': {
-        const [total, byCategory] = await Promise.all([
-          getExpenseTotal(range),
-          getExpenseByCategoryScoped(range),
-        ]);
-        const spent = insightTotal(total, currency, rates);
-        const rows = buildBreakdown(byCategory, currency, { limit: input.limit }, rates);
+        const set = await loadSpending(ctx, range, include);
+        const rows = toInsightRows(set.kept, 'category');
+        const spent = insightTotal(rows, currency, rates);
+        const breakdown = buildBreakdown(rows, currency, { limit: input.limit }, rates);
+        const note = excludedNote(set.excluded);
         return done(
-          ok(`Spent ${money(spent)} (${scope.label}).`, {
+          ok(`Spent ${money(spent)} (${scope.label}).${excludedSentence(note)}`, {
             ...meta,
             total: spent,
-            by_category: rows.rows,
-            ...notes(rows),
+            by_category: breakdown.rows,
+            ...exclusionData(note, include),
+            converted_from: breakdown.convertedCurrencies,
+            not_converted: unconvertedOf(rows, currency, rates),
+            ...(set.truncated ? { truncated: true } : {}),
           }),
         );
       }
@@ -153,77 +181,109 @@ export async function report(ctx: AgentContext, input: ToolInput<'report'>) {
             ...meta,
             total: earned,
             by_source: rows.rows,
-            ...notes(rows),
+            converted_from: rows.convertedCurrencies,
+            not_converted: unconvertedOf(
+              total.map((t) => ({
+                difference: t.difference,
+                currency_code: t.currency_code ?? '',
+              })),
+              currency,
+              rates,
+            ),
           }),
         );
       }
       case 'top_payees': {
+        const set = await loadSpending(ctx, range, include);
         const rows = buildBreakdown(
-          await getExpenseByDestination(range),
+          toInsightRows(set.kept, 'payee'),
           currency,
           { limit: input.limit },
           rates,
         );
         const first = rows.rows[0];
+        const note = excludedNote(set.excluded);
         return done(
           ok(
-            first
+            (first
               ? `Top payee ${first.name} at ${money(first.amount)} (${scope.label}).`
-              : `No spending in ${scope.label}.`,
-            { ...meta, total: rows.total, payees: rows.rows, ...notes(rows) },
+              : `No spending in ${scope.label}.`) + excludedSentence(note),
+            {
+              ...meta,
+              total: rows.total,
+              payees: rows.rows,
+              ...exclusionData(note, include),
+              converted_from: rows.convertedCurrencies,
+              not_converted: unconvertedOf(toInsightRows(set.kept, 'payee'), currency, rates),
+            },
           ),
         );
       }
       case 'cashflow': {
-        const flow = buildCashFlow(await getCashFlowChart(range), currency, rates);
+        const flow = await flowSeries(ctx, range, { currency, rates }, include);
         return done(
           ok(
-            `Income ${money(flow.totalEarned)}, spending ${money(flow.totalSpent)}, net ${money(flow.net)} (${scope.label}).`,
+            `Income ${money(flow.income)}, spending ${money(flow.spending)}, net ${money(flow.net)} (${scope.label}).${excludedSentence(flow.excluded)}`,
             {
               ...meta,
-              income: flow.totalEarned,
-              spending: flow.totalSpent,
+              income: flow.income,
+              spending: flow.spending,
               net: flow.net,
               savings_rate_percent: flow.savingsRate,
-              months: flow.points.map((p) => ({
-                month: p.date,
-                income: p.earned,
-                spending: p.spent,
-                net: p.net,
-              })),
-              ...notes(flow),
+              months: flow.months,
+              ...exclusionData(flow.excluded, include),
+              converted_from: flow.convertedFrom,
+              not_converted: flow.notConverted,
             },
           ),
         );
       }
       case 'budgets': {
-        const [overview, unbudgeted] = await Promise.all([
+        const [overview, unbudgeted, budgetList, limits] = await Promise.all([
           getBudgetOverviewChart(range),
           getExpenseWithoutBudget(range),
+          getBudgets(range.start, range.end),
+          getBudgetLimitsInRange(range),
         ]);
         const r = buildBudgetReport(overview, currency, rates);
         const auto = new Map(
-          (await getBudgets(range.start, range.end)).data.map((b) => [
-            b.attributes.name,
-            b.attributes.auto_budget_type ?? 'none',
-          ]),
+          budgetList.data.map((b) => [b.attributes.name, b.attributes.auto_budget_type ?? 'none']),
         );
         const unbudgetedTotal = buildBreakdown(unbudgeted, currency, {}, rates).total;
+        // Firefly's overview leaves out a budget nothing was spent against; one with a limit is
+        // still a budget, and its limit still counts toward what is budgeted.
+        const extra = unusedBudgets(
+          r.rows.map((row) => row.name),
+          budgetList.data.map((b) => ({ id: b.id, name: b.attributes.name })),
+          limits.data.map((l) => ({
+            budgetId: l.attributes.budget_id,
+            amount: l.attributes.amount,
+            currency: l.attributes.currency_code ?? currency,
+          })),
+          currency,
+          rates,
+        );
+        const budgeted = toDecimal(r.totalBudgeted).plus(
+          extra.reduce((t, row) => t.plus(row.budgeted), toDecimal(0)),
+        );
+        const allRows = [...r.rows.map((row) => ({ ...row, usage: round1(row.usage) })), ...extra];
         return done(
           ok(
-            `Spent ${money(r.totalSpent)} of ${money(r.totalBudgeted)} budgeted (${scope.label}).`,
+            `Spent ${money(r.totalSpent)} of ${money(budgeted.toString())} budgeted (${scope.label}).`,
             {
               ...meta,
-              budgeted: r.totalBudgeted,
+              budgeted: money2(budgeted),
               spent: r.totalSpent,
               overspent: r.totalOverspent,
               unbudgeted_spending: unbudgetedTotal,
-              budgets: r.rows.map((row) => ({
+              budgets: allRows.map((row) => ({
                 ...row,
-                limit: row.budgeted,
+                budgeted: row.budgeted.toString(),
+                limit: row.budgeted.toString(),
                 auto_budget: auto.get(row.name) ?? 'none',
               })),
-              ...notes(r),
+              converted_from: r.convertedCurrencies,
+              not_converted: r.otherCurrencies.map((c) => ({ currency: c, amount: null })),
             },
           ),
         );
@@ -238,37 +298,66 @@ export async function report(ctx: AgentContext, input: ToolInput<'report'>) {
       case 'annual':
       case 'inactive':
         return billsReport(ctx, input, { currency, rates, money });
-      case 'bills':
-      case 'dues': {
-        const dueWindow = {
-          start: toIso(ctx.today()),
-          end: input.end ?? toIso(addDaysYmd(ctx.today(), 30)),
-        };
-        const window = input.report === 'dues' ? dueWindow : range;
+      case 'bills': {
         const [bills, actuals] = await Promise.all([
-          getBillsInRange(window),
-          getExpenseByBill(window),
+          getBillsInRange(range),
+          getExpenseByBill(range),
         ]);
         const r = buildBillReport(bills.data, actuals, currency, rates);
-        if (input.report === 'bills') {
-          return done(
-            ok(`${r.activeCount} active bills, about ${money(r.totalAnnualised)} a year.`, {
-              ...meta,
-              yearly_cost: r.totalAnnualised,
-              paid_in_period: r.totalActual,
-              bills: r.rows,
-              ...notes(r),
-            }),
-          );
-        }
-        const today = dueWindow.start;
-        const until = dueWindow.end;
-        const due = r.rows
+        return done(
+          ok(`${r.activeCount} active bills, about ${money(r.totalAnnualised)} a year.`, {
+            ...meta,
+            yearly_cost: r.totalAnnualised,
+            paid_in_period: r.totalActual,
+            bills: r.rows.map(({ repeatFreq, nextExpected, ...row }) => ({
+              ...row,
+              repeat_freq: repeatFreq,
+              next_expected: nextExpected ? nextExpected.slice(0, 10) : null,
+            })),
+            converted_from: r.convertedCurrencies,
+          }),
+        );
+      }
+      case 'dues': {
+        const from = toIso(ctx.today());
+        const until = input.end ?? toIso(addDaysYmd(ctx.today(), 30));
+        const sum = summariseAccounts(
+          await getNetWorthAccounts(),
+          currency,
+          rates,
+          ctx.settings.liabilities,
+          ctx.today(),
+          { allActive: true },
+        );
+        const cards = sum.lines
+          .filter(
+            (l) =>
+              l.type === 'card' &&
+              l.next_due &&
+              l.next_due <= until &&
+              toDecimal(l.owed ?? '0').gt(0),
+          )
+          .sort((a, b) => (a.next_due ?? '').localeCompare(b.next_due ?? ''))
+          .map((l) => ({
+            name: l.name,
+            owed: l.owed,
+            currency: l.currency,
+            limit: l.limit,
+            available: l.available,
+            due_day: l.due_day,
+            due: l.next_due,
+          }));
+        const [bills, actuals] = await Promise.all([
+          getBillsInRange({ start: from, end: until }),
+          getExpenseByBill({ start: from, end: until }),
+        ]);
+        const r = buildBillReport(bills.data, actuals, currency, rates);
+        const billsDue = r.rows
           .filter(
             (row) =>
               row.active &&
               row.nextExpected &&
-              row.nextExpected.slice(0, 10) >= today &&
+              row.nextExpected.slice(0, 10) >= from &&
               row.nextExpected.slice(0, 10) <= until,
           )
           .sort((a, b) => (a.nextExpected ?? '').localeCompare(b.nextExpected ?? ''))
@@ -277,12 +366,22 @@ export async function report(ctx: AgentContext, input: ToolInput<'report'>) {
             expected: row.expected,
             due: row.nextExpected!.slice(0, 10),
           }));
+        const noDay = sum.lines.filter(
+          (l) => l.type === 'card' && !l.due_day && toDecimal(l.owed ?? '0').gt(0),
+        );
         return done(
           ok(
-            due.length
-              ? `${due.length} bill${due.length === 1 ? '' : 's'} due by ${until}; next is ${due[0]!.name} on ${due[0]!.due}.`
-              : `Nothing is due by ${until}.`,
-            { currency, from: today, to: until, dues: due },
+            cards.length
+              ? `${cards.length} card payment${cards.length === 1 ? '' : 's'} due by ${until}; next is ${cards[0]!.name} on ${cards[0]!.due} (${money(cards[0]!.owed ?? '0')} owed).`
+              : `No card payment is due by ${until}.`,
+            {
+              currency,
+              from,
+              to: until,
+              dues: cards,
+              bills_due: billsDue,
+              cards_without_due_day: noDay.map((l) => l.name),
+            },
           ),
         );
       }
@@ -307,11 +406,58 @@ const percentChange = (now: Decimal, before: Decimal): number | null =>
     ? null
     : Math.round(now.minus(before).div(before.abs()).times(1000).toNumber()) / 10;
 
+const excludedSentence = (note: ExcludedNote): string =>
+  note.count
+    ? ` Left out ${note.count} card payment${note.count === 1 ? '' : 's'} (${Object.entries(
+        note.by_currency,
+      )
+        .map(([code, v]) => formatMoney(v, { currency: code }))
+        .join(
+          ', ',
+        )}): they pay off purchases already counted. Send include_card_payments to count them.`
+    : '';
+
+const exclusionData = (note: ExcludedNote, include: boolean) =>
+  include
+    ? { card_payments_included: true }
+    : { excluded_card_payments: note, card_payments_included: false };
+
+/**
+ * Income, spending and net for a period, month by month. Income is the same Firefly insight the
+ * `income` report totals, and spending the same rows the `spending` report totals, so the three
+ * reports agree to the cent.
+ */
+async function flowSeries(
+  ctx: AgentContext,
+  range: { start: string; end: string },
+  env: { currency: string; rates: Rates },
+  include: boolean,
+) {
+  const months = monthsOf(range);
+  const [incomeAll, spending, perMonth] = await Promise.all([
+    getIncomeTotal(range),
+    loadSpending(ctx, range, include),
+    Promise.all(months.map((m) => getIncomeTotal({ start: m.start, end: m.end }))),
+  ]);
+  return {
+    ...composeFlow({
+      months,
+      incomeAll,
+      incomeByMonth: perMonth,
+      spending: spending.kept,
+      currency: env.currency,
+      rates: env.rates,
+    }),
+    excluded: excludedNote(spending.excluded),
+    truncated: spending.truncated,
+  };
+}
+
 /** `spending`, `income` and `top_payees` with a filter or a grouping: summed from the transactions. */
 async function filteredReport(
   ctx: AgentContext,
   input: ToolInput<'report'>,
-  env: Scoped & { meta: Record<string, unknown> },
+  env: Scoped & { meta: Record<string, unknown>; include: boolean },
 ) {
   const { scope, currency, rates, money } = env;
   const resolved = await resolveNameFilters(
@@ -330,8 +476,21 @@ async function filteredReport(
     history.rows.map((r) => r.split),
     { ...resolved.filter, type: income ? 'deposit' : 'withdrawal' },
   );
+  // Payments to a card are not spending, unless the caller asked for that card by name.
+  const split =
+    income || env.include || input.payee
+      ? { kept: picked, excluded: [] as SplitRow[] }
+      : withoutCardPayments(
+          picked,
+          cardNames(
+            (await ctx.run(() => getAccountsSafe({ type: 'liabilities', limit: 300 }))).data,
+            ctx.settings.liabilities,
+          ),
+          new Set(ctx.settings.paymentCategories.map((c) => c.trim().toLowerCase())),
+        );
+  const note = excludedNote(split.excluded);
   const by: GroupBy = input.group_by ?? (input.report === 'spending' ? 'category' : 'payee');
-  const rows = toInsightRows(picked, by);
+  const rows = toInsightRows(split.kept, by);
   const total = insightTotal(rows, currency, rates);
   const breakdown = buildBreakdown(
     rows,
@@ -349,17 +508,18 @@ async function filteredReport(
     .join(', ');
   return done(
     ok(
-      `${word} ${money(total)} (${scope.label}${applied ? `, ${applied}` : ''}) across ${picked.length} transaction${picked.length === 1 ? '' : 's'}.`,
+      `${word} ${money(total)} (${scope.label}${applied ? `, ${applied}` : ''}) across ${split.kept.length} transaction${split.kept.length === 1 ? '' : 's'}.${excludedSentence(note)}`,
       {
         ...env.meta,
         total,
-        count: picked.length,
+        count: split.kept.length,
+        ...(income ? {} : exclusionData(note, env.include)),
         group_by: by,
         groups,
         filters: resolved.applied,
-        by_currency: totalsOf(picked).by_type,
+        by_currency: totalsOf(split.kept).by_type,
         converted_from: breakdown.convertedCurrencies,
-        not_converted: breakdown.unconvertible,
+        not_converted: unconvertedOf(rows, currency, rates),
         ...(history.truncated ? { truncated: true } : {}),
       },
     ),
@@ -377,8 +537,9 @@ async function accountsReport(
     await getNetWorthAccounts(),
     currency,
     rates,
-    ctx.settings.cardDueDays,
+    ctx.settings.liabilities,
     ctx.today(),
+    { allActive: kind === 'liabilities' },
   );
   if (kind === 'networth') {
     return done(
@@ -399,12 +560,14 @@ async function accountsReport(
       ),
     );
   }
-  const cards = sum.lines.filter((l) => l.kind === 'credit');
-  const loans = sum.lines.filter((l) => l.kind === 'loan');
-  const total = sum.cardsOwed.plus(sum.loansOwed);
+  const liabilities = sum.lines.filter((l) => l.side === 'liability');
+  const cards = liabilities.filter((l) => l.type === 'card');
+  const loans = liabilities.filter((l) => l.type !== 'card');
+  const total = sum.owed;
+  const limit = cards.reduce((t, l) => (l.limit ? t.plus(l.limit) : t), toDecimal(0));
   return done(
     ok(
-      cards.length + loans.length
+      liabilities.length
         ? `You owe ${money(total.toString())}: ${money(sum.cardsOwed.toString())} on ${cards.length} card${cards.length === 1 ? '' : 's'} and ${money(sum.loansOwed.toString())} on ${loans.length} loan${loans.length === 1 ? '' : 's'}.`
         : 'You owe nothing on any card or loan.',
       {
@@ -412,8 +575,15 @@ async function accountsReport(
         total_owed: money2(total),
         cards_owed: money2(sum.cardsOwed),
         loans_owed: money2(sum.loansOwed),
+        ...(limit.gt(0)
+          ? {
+              cards_limit: money2(limit),
+              cards_available: money2(Decimal.max(0, limit.minus(sum.cardsOwed))),
+            }
+          : {}),
         cards,
         loans,
+        note: 'Every active card, loan and mortgage is included. The owner says what each one is, and a card’s limit and due day, on the agent’s settings; otherwise Studio goes by Firefly’s type and the word “card” in the name.',
         converted_from: sum.convertedFrom,
         not_converted: sum.notConverted,
       },
@@ -431,22 +601,28 @@ async function compareReport(ctx: AgentContext, input: ToolInput<'report'>, env:
     return done(refused('invalid_input', `“${input.against}” is not a period this API knows.`));
   }
   const side = async (r: { start: string; end: string }) => {
-    const [spent, earned, categories, payees] = await Promise.all([
-      getExpenseTotal(r),
+    const [earned, spend] = await Promise.all([
       getIncomeTotal(r),
-      getExpenseByCategoryScoped(r),
-      getExpenseByDestination(r),
+      loadSpending(ctx, r, input.include_card_payments),
     ]);
-    const spending = toDecimal(insightTotal(spent, currency, rates));
+    const spending = toDecimal(
+      insightTotal(toInsightRows(spend.kept, 'category'), currency, rates),
+    );
     const income = toDecimal(insightTotal(earned, currency, rates));
-    const rowsOf = (entries: Parameters<typeof buildBreakdown>[0]) =>
+    const rowsOf = (by: GroupBy) =>
       new Map(
-        buildBreakdown(entries, currency, {}, rates).rows.map((row) => [
+        buildBreakdown(toInsightRows(spend.kept, by), currency, {}, rates).rows.map((row) => [
           row.name,
           toDecimal(row.amount),
         ]),
       );
-    return { spending, income, categories: rowsOf(categories), payees: rowsOf(payees) };
+    return {
+      spending,
+      income,
+      categories: rowsOf('category'),
+      payees: rowsOf('payee'),
+      excluded: excludedNote(spend.excluded),
+    };
   };
   const [a, b] = await Promise.all([side(scope), side(against)]);
   const movers = (now: Map<string, Decimal>, before: Map<string, Decimal>) =>
@@ -484,7 +660,7 @@ async function compareReport(ctx: AgentContext, input: ToolInput<'report'>, env:
         top && !toDecimal(top.change).isZero()
           ? `. Biggest move: ${top.name} ${toDecimal(top.change).gt(0) ? 'up' : 'down'} ${money(toDecimal(top.change).abs().toString())}`
           : ''
-      }.`,
+      }.${excludedSentence(a.excluded)}`,
       {
         currency,
         current: {
@@ -510,6 +686,12 @@ async function compareReport(ctx: AgentContext, input: ToolInput<'report'>, env:
         },
         category_movers: categoryMovers,
         payee_movers: movers(a.payees, b.payees),
+        ...(input.include_card_payments
+          ? { card_payments_included: true }
+          : {
+              card_payments_included: false,
+              excluded_card_payments: { current: a.excluded, previous: b.excluded },
+            }),
       },
     ),
   );
@@ -527,7 +709,10 @@ async function monthlyReport(ctx: AgentContext, input: ToolInput<'report'>, env:
 
   if (input.what === 'card_dues') {
     const cards = (await getNetWorthAccounts()).filter(
-      (a) => a.attributes.active !== false && moneyKind(a) === 'credit',
+      (a) =>
+        a.attributes.active !== false &&
+        (a.attributes.type === 'liabilities' || a.attributes.account_role === 'ccAsset') &&
+        classifyLiability(a, ctx.settings.liabilities).kind === 'card',
     );
     const months = Array.from({ length: input.months }, (_, i) => {
       const at = monthStartBack(today, input.months - 1 - i);
@@ -577,30 +762,26 @@ async function monthlyReport(ctx: AgentContext, input: ToolInput<'report'>, env:
     );
   }
 
-  const flow = buildCashFlow(await getCashFlowChart(range), currency, rates);
-  const n = Math.max(1, flow.points.length);
-  const avgSpent = toDecimal(flow.totalSpent).div(n);
-  const avgEarned = toDecimal(flow.totalEarned).div(n);
+  const flow = await flowSeries(ctx, range, { currency, rates }, input.include_card_payments);
+  const n = Math.max(1, flow.months.length);
+  const avgSpent = toDecimal(flow.spending).div(n);
+  const avgEarned = toDecimal(flow.income).div(n);
   return done(
     ok(
-      `Last ${input.months} months: income ${money(flow.totalEarned)}, spending ${money(flow.totalSpent)}, net ${money(flow.net)}; about ${money(avgSpent.toString())} spent a month.`,
+      `Last ${input.months} months: income ${money(flow.income)}, spending ${money(flow.spending)}, net ${money(flow.net)}; about ${money(avgSpent.toString())} spent a month.${excludedSentence(flow.excluded)}`,
       {
         currency,
         period: { start: range.start, end: range.end },
         what: 'cashflow',
-        income: flow.totalEarned,
-        spending: flow.totalSpent,
+        income: flow.income,
+        spending: flow.spending,
         net: flow.net,
         average_income: money2(avgEarned),
         average_spending: money2(avgSpent),
-        months: flow.points.map((p) => ({
-          month: p.date,
-          income: p.earned,
-          spending: p.spent,
-          net: p.net,
-        })),
-        converted_from: flow.convertedCurrencies,
-        not_converted: flow.otherCurrencies,
+        months: flow.months,
+        ...exclusionData(flow.excluded, input.include_card_payments),
+        converted_from: flow.convertedFrom,
+        not_converted: flow.notConverted,
       },
     ),
   );

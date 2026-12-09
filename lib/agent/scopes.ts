@@ -41,8 +41,14 @@ export interface AgentSettings extends AlertThresholds {
   adjustDownDestination: string | null;
   /** Category on a correction (never a budget). */
   adjustCategory: string;
-  /** Card (or loan) name → day of the month its payment is due. Read by `alerts`. */
-  cardDueDays: Record<string, number>;
+  /** What each liability is (card, loan, …), with its credit limit and payment due day. By account name. */
+  liabilities: Record<string, LiabilityProfile>;
+  /** Categories that are not spending (for example the category a card payment is filed under). */
+  paymentCategories: string[];
+  /** Payees `subscriptions` should never report. */
+  ignoredPayees: string[];
+  /** Payees `alerts` should not report as unusual spending (catch-all accounts). */
+  unusualExcludePayees: string[];
   /** Days after recording during which an entry can still be revised or undone. */
   windowDays: number;
   /** Entries above this amount need a confirming second call. null: no ceiling. */
@@ -59,7 +65,10 @@ export interface AgentSettings extends AlertThresholds {
 
 export const AGENT_DEFAULTS: AgentSettings = {
   ...ALERT_DEFAULTS,
-  cardDueDays: {},
+  liabilities: {},
+  paymentCategories: [],
+  ignoredPayees: [],
+  unusualExcludePayees: ['Fallback'],
   adjustMode: 'reconcile',
   adjustUpSource: null,
   adjustDownDestination: null,
@@ -107,38 +116,131 @@ const AGENT_DEFAULTS_CATEGORY = 'Reconciliation';
 const nameOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : null;
 
-function dueDaysOf(raw: unknown): Record<string, number> {
-  const out: Record<string, number> = {};
-  if (!raw || typeof raw !== 'object') return out;
-  for (const [name, day] of Object.entries(raw as Record<string, unknown>).slice(0, 50)) {
-    const key = name.trim().slice(0, 120);
-    if (key && typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 31) {
-      out[key] = day;
+export const LIABILITY_KINDS = ['card', 'loan', 'mortgage', 'other'] as const;
+export type LiabilityKind = (typeof LIABILITY_KINDS)[number];
+
+export interface LiabilityProfile {
+  kind?: LiabilityKind;
+  /** Credit limit, for a card. */
+  limit?: string;
+  /** Day of the month a payment is due. */
+  dueDay?: number;
+}
+
+const isKind = (value: unknown): value is LiabilityKind =>
+  typeof value === 'string' && (LIABILITY_KINDS as readonly string[]).includes(value);
+
+function liabilitiesOf(raw: unknown, legacyDueDays: unknown): Record<string, LiabilityProfile> {
+  const out: Record<string, LiabilityProfile> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [name, value] of Object.entries(raw as Record<string, unknown>).slice(0, 60)) {
+      const key = name.trim().slice(0, 120);
+      if (!key || !value || typeof value !== 'object') continue;
+      const v = value as Record<string, unknown>;
+      const profile: LiabilityProfile = {};
+      if (isKind(v.kind)) profile.kind = v.kind;
+      if (typeof v.limit === 'string' && MONEY.test(v.limit.trim())) profile.limit = v.limit.trim();
+      if (
+        typeof v.dueDay === 'number' &&
+        Number.isInteger(v.dueDay) &&
+        v.dueDay >= 1 &&
+        v.dueDay <= 31
+      ) {
+        profile.dueDay = v.dueDay;
+      }
+      out[key] = profile;
+    }
+  }
+  // Settings saved before profiles existed: "Gold Card: 15" meant a card with a due day.
+  if (legacyDueDays && typeof legacyDueDays === 'object') {
+    for (const [name, day] of Object.entries(legacyDueDays as Record<string, unknown>).slice(
+      0,
+      50,
+    )) {
+      const key = name.trim().slice(0, 120);
+      if (
+        key &&
+        !out[key] &&
+        typeof day === 'number' &&
+        Number.isInteger(day) &&
+        day >= 1 &&
+        day <= 31
+      ) {
+        out[key] = { kind: 'card', dueDay: day };
+      }
     }
   }
   return out;
 }
 
-/** "Gold Card: 15" per line → name → day. Returns the line it could not read, if any. */
-export function parseDueDays(
+/**
+ * One liability per line: `Gold Card: card, limit 500000, due 15`, `Home: mortgage`, or the older
+ * `Gold Card: 15` (a card due on the 15th). Returns the line it could not read, if any.
+ */
+export function parseLiabilities(
   text: string,
-): { ok: true; days: Record<string, number> } | { ok: false; line: string } {
-  const days: Record<string, number> = {};
+): { ok: true; profiles: Record<string, LiabilityProfile> } | { ok: false; line: string } {
+  const profiles: Record<string, LiabilityProfile> = {};
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const match = /^(.+?)\s*[:=\s]\s*(\d{1,2})$/.exec(line);
-    const day = match ? Number(match[2]) : 0;
-    if (!match || day < 1 || day > 31) return { ok: false, line };
-    days[match[1]!.trim()] = day;
+    const legacy = /^(.+?)\s*[:=\s]\s*(\d{1,2})$/.exec(line);
+    if (
+      legacy &&
+      Number(legacy[2]) >= 1 &&
+      Number(legacy[2]) <= 31 &&
+      !/[:=]\s*[a-z]/i.test(line)
+    ) {
+      profiles[legacy[1]!.trim()] = { kind: 'card', dueDay: Number(legacy[2]) };
+      continue;
+    }
+    const at = line.indexOf(':');
+    if (at < 1) return { ok: false, line };
+    const name = line.slice(0, at).trim();
+    const profile: LiabilityProfile = {};
+    for (const part of line
+      .slice(at + 1)
+      .replace(/(\d),(?=\d{3}\b)/g, '$1')
+      .split(',')) {
+      const word = part.trim().toLowerCase();
+      if (!word) continue;
+      const limit = /^limit\s+([\d.]+)$/.exec(word.replace(/,/g, ''));
+      const due = /^due\s+(\d{1,2})$/.exec(word);
+      if (isKind(word)) profile.kind = word;
+      else if (limit && MONEY.test(limit[1]!)) profile.limit = limit[1]!;
+      else if (due && Number(due[1]) >= 1 && Number(due[1]) <= 31) profile.dueDay = Number(due[1]);
+      else return { ok: false, line };
+    }
+    if (!name) return { ok: false, line };
+    profiles[name] = profile;
   }
-  return { ok: true, days };
+  return { ok: true, profiles };
 }
 
-export const formatDueDays = (days: Record<string, number>): string =>
-  Object.entries(days)
-    .map(([name, day]) => `${name}: ${day}`)
+export const formatLiabilities = (profiles: Record<string, LiabilityProfile>): string =>
+  Object.entries(profiles)
+    .map(([name, p]) => {
+      const bits = [
+        p.kind,
+        p.limit ? `limit ${p.limit}` : null,
+        p.dueDay ? `due ${p.dueDay}` : null,
+      ];
+      return `${name}: ${bits.filter(Boolean).join(', ')}`;
+    })
     .join('\n');
+
+/** A list typed as one name per line (or comma separated). */
+export function namesOf(raw: unknown): string[] {
+  const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[\n,]/) : [];
+  return [
+    ...new Set(
+      parts
+        .filter((p): p is string => typeof p === 'string')
+        .map((p) => p.trim().slice(0, 120))
+        .filter(Boolean),
+    ),
+  ].slice(0, 100);
+}
 
 /** Settings as stored (untrusted JSON) → settings with every field valid. */
 export function agentSettingsOf(raw: Record<string, unknown> | null | undefined): AgentSettings {
@@ -156,7 +258,13 @@ export function agentSettingsOf(raw: Record<string, unknown> | null | undefined)
       : AGENT_DEFAULTS.perMinute;
   return {
     ...alertSettingsOf(s),
-    cardDueDays: dueDaysOf(s.cardDueDays),
+    liabilities: liabilitiesOf(s.liabilities, s.cardDueDays),
+    paymentCategories: namesOf(s.paymentCategories),
+    ignoredPayees: namesOf(s.ignoredPayees),
+    unusualExcludePayees:
+      s.unusualExcludePayees === undefined
+        ? AGENT_DEFAULTS.unusualExcludePayees
+        : namesOf(s.unusualExcludePayees),
     adjustMode: s.adjustMode === 'plug' ? 'plug' : 'reconcile',
     adjustUpSource: nameOrNull(s.adjustUpSource),
     adjustDownDestination: nameOrNull(s.adjustDownDestination),

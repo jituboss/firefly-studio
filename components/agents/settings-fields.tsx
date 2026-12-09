@@ -1,6 +1,6 @@
 import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { SCOPES, SCOPE_INFO, formatDueDays, type AgentSettings } from '@/lib/agent/scopes';
+import { SCOPES, SCOPE_INFO, formatLiabilities, type AgentSettings } from '@/lib/agent/scopes';
 
 /** The fields both the "new agent" and the "agent settings" forms share. Plain inputs: usable from either. */
 export function SettingsFields({
@@ -182,19 +182,67 @@ export function SettingsFields({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={id('dueDays')}>Card payment due days</Label>
+            <Label htmlFor={id('liabilities')}>Cards and loans</Label>
             <textarea
-              id={id('dueDays')}
-              name="cardDueDays"
-              rows={3}
-              defaultValue={formatDueDays(settings.cardDueDays)}
-              placeholder={'Gold Card: 15\nTravel Card: 3'}
-              aria-describedby={id('dueDays-hint')}
+              id={id('liabilities')}
+              name="liabilities"
+              rows={4}
+              defaultValue={formatLiabilities(settings.liabilities)}
+              placeholder={'Gold Card: card, limit 500000, due 15\nHome: mortgage'}
+              aria-describedby={id('liabilities-hint')}
               className="border-input bg-background focus-visible:ring-ring w-full rounded-xl border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
             />
-            <p id={id('dueDays-hint')} className="text-muted-foreground text-xs">
-              One card per line, as it is named in Firefly, then the day of the month its payment is
-              due. Without a day, a card is never reported as due.
+            <p id={id('liabilities-hint')} className="text-muted-foreground text-xs">
+              One account per line, as it is named in Firefly: what it is (card, loan, mortgage or
+              other), a credit limit and the day of the month its payment is due. Without this,
+              Studio guesses from Firefly’s type and the word “card” in the name. Payments to a card
+              are not counted as spending.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={id('paymentCategories')}>Categories that are not spending</Label>
+            <textarea
+              id={id('paymentCategories')}
+              name="paymentCategories"
+              rows={2}
+              defaultValue={settings.paymentCategories.join('\n')}
+              placeholder={'Credit Card Payment'}
+              aria-describedby={id('paymentCategories-hint')}
+              className="border-input bg-background focus-visible:ring-ring w-full rounded-xl border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+            />
+            <p id={id('paymentCategories-hint')} className="text-muted-foreground text-xs">
+              One category per line. Withdrawals filed under it are left out of spending reports, as
+              payments to a card already are.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={id('ignoredPayees')}>Never report as a recurring charge</Label>
+            <textarea
+              id={id('ignoredPayees')}
+              name="ignoredPayees"
+              rows={2}
+              defaultValue={settings.ignoredPayees.join('\n')}
+              placeholder={'Contractor Name'}
+              aria-describedby={id('ignoredPayees-hint')}
+              className="border-input bg-background focus-visible:ring-ring w-full rounded-xl border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+            />
+            <p id={id('ignoredPayees-hint')} className="text-muted-foreground text-xs">
+              One payee per line.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={id('unusualExcludePayees')}>Never report as unusual spending</Label>
+            <textarea
+              id={id('unusualExcludePayees')}
+              name="unusualExcludePayees"
+              rows={2}
+              defaultValue={settings.unusualExcludePayees.join('\n')}
+              placeholder={'Fallback'}
+              aria-describedby={id('unusualExcludePayees-hint')}
+              className="border-input bg-background focus-visible:ring-ring w-full rounded-xl border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+            />
+            <p id={id('unusualExcludePayees-hint')} className="text-muted-foreground text-xs">
+              One payee per line, for catch-all accounts that hold unrelated spending.
             </p>
           </div>
         </div>

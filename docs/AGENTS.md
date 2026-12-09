@@ -29,8 +29,14 @@ Other per-agent settings: **main account** (used when an entry names none), **as
 more than** an amount (the entry waits for a confirming call), **change window** in days (default 7),
 **plain notes** (accept casual text like “lunch 500 at Kimbap”; off by default so bank-message
 parsing is not loosened), a requests-per-minute limit, and the tag put on everything it books. The
-**daily money check** section holds the alert thresholds and the card payment days; **balance
-corrections** holds how `adjust` books a gap (see _Balance corrections_).
+**daily money check** section holds the alert thresholds, the payees never reported as unusual, and
+**cards and loans** (below); **balance corrections** holds how `adjust` books a gap (see _Balance
+corrections_); and a list of payees never reported as recurring charges.
+
+**Cards and loans.** Firefly only knows a liability as `loan`, `debt` or `mortgage`, so the owner says
+what each one is, one account per line: `Gold Card: card, limit 500000, due 15`, `Home: mortgage`
+(kind is `card`, `loan`, `mortgage` or `other`; the older `Gold Card: 15` still reads as a card due on the
+15th). Where nothing is set, Studio goes by Firefly's type, then the word “card” in the name.
 
 ### Accounts, nicknames and transfers
 
@@ -100,15 +106,15 @@ so an agent never needs to add up or annualise anything.
 
 | `report`      | What it gives                                                                                                   |
 | ------------- | --------------------------------------------------------------------------------------------------------------- |
-| `balances`    | net worth and each account's balance                                                                            |
+| `balances`    | asset balances only, split into `spendable` and `savings` (by account role), with totals                        |
 | `spending`    | total spent and by category; filterable and groupable (below)                                                   |
 | `income`      | total earned and by source; filterable and groupable                                                            |
 | `top_payees`  | where the money went, largest first; filterable                                                                 |
 | `cashflow`    | income, spending and net for the period, by month                                                               |
 | `budgets`     | per budget: `limit` (budgeted), `spent`, `left`, `overspent`, `usage`, and its `auto_budget` type               |
-| `dues`        | bills due in the next 30 days                                                                                   |
+| `dues`        | card payments due by `end` (default 30 days): owed, limit, available, due day; `bills_due` lists the bills too  |
 | `bills`       | the bills and subscriptions, with their yearly cost                                                             |
-| `liabilities` | what is owed, cards and loans apart, with the due day and next due date where you set one                       |
+| `liabilities` | every active liability: cards (owed, `limit`, `available`, due day) and loans/mortgages apart, with totals      |
 | `networth`    | assets minus what is owed, each account, what is included and what is left out (inactive, or not counted)       |
 | `compare`     | one period against another (`range` vs `against`, default the period before): totals and the biggest movers     |
 | `monthly`     | month by month for the last `months` (default 12); with `what: "card_dues"`, each card's balance owed per month |
@@ -122,9 +128,21 @@ budget by name — and an unknown account, category or budget is refused rather 
 spending". A filtered figure is totalled and converted by the same code as an unfiltered one; the two
 agree to the cent (the unfiltered total equals the sum of all its groups).
 
+**Card payments are not spending.** A card purchase counts when it is made, so the withdrawal that later
+pays the card off would count the same money twice. `spending`, `top_payees`, `cashflow`, `compare` and
+`monthly` therefore leave out withdrawals (and transfers) whose destination is one of the owner's cards,
+and withdrawals filed under any category the owner marked as not spending (_Cards and loans_ above). The
+answer says what was left out (`excluded_card_payments`: count and amount by currency) and the `message`
+says so; `top_payees` never lists the owner's own cards. Send `include_card_payments: true` to count them.
+`cashflow` income is exactly the `income` total and its spending exactly the `spending` total.
+
+`budgets` lists every budget that has a limit in the period, including one nothing was spent against, and
+`budgeted` counts it. `usage` and `percent` figures are rounded to one decimal.
+
 Multi-currency figures are converted into the report `currency` at the latest stored rate; `converted_from`
-and `not_converted` say what was converted and what had no rate. `liabilities` and `networth` count what the
-owner's Firefly counts (active accounts that are included in net worth).
+and `not_converted` say what was converted and what had no rate, each with its amount (nothing is dropped
+without being listed). `networth` counts what the owner's Firefly counts (active accounts included in net
+worth); `liabilities` counts every active liability.
 
 ### Listing
 
@@ -144,9 +162,17 @@ a steady amount:
 
 - **cadence** — the gaps sit within `tolerance_percent` (default 15; at least 2 and at most 20 days) of weekly,
   fortnightly, monthly, quarterly or yearly. A gap of about two cadences is a _missed_ charge, not a new rhythm.
-- **occurrences** — at least `min_occurrences` (default 3; a yearly charge needs 2). Fewer is a one-off.
+- **occurrences** — at least `min_occurrences` (default 3), and more for a short cadence, because three
+  payments about two weeks apart happen by chance: weekly needs 6, fortnightly 4 (a yearly charge needs 2).
 - **steady amount** — over the last eight charges the amounts fall into at most two groups (the old price
-  and the new one; three when there are six or more). A shop whose amount differs every time is not a series.
+  and the new one; three when there are six or more; two for weekly and fortnightly). A shop whose amount
+  differs every time is not a series. Monthly or longer charges whose amount drifts a little each time (interest on a
+  falling balance) are found too, as `amount_pattern: "drifting"`.
+
+Loan and mortgage payments are found (a transfer into a liability counts as a charge; payments to a card do
+not). A charge made in a foreign currency is read in that currency, so a price rise shows even while the
+exchange rate moves. A series with no charge for more than two and a half cadences is `stopped`. The owner can
+list payees to ignore on the agent.
 
 `what` picks the view: `all` (payee, typical amount — the current price — cadence, last charged, next
 expected, `status` of `active`, `overdue` or `stopped`, whether it is tracked, and the monthly and yearly cost),
@@ -160,17 +186,25 @@ transaction, matched by name). The answer is kept for three hours; `refresh: tru
 only schedules and delivers it. Each finding is `{kind, severity, title, detail, amount, currency, links}`;
 with nothing to report it answers `findings: []` and `message: "Nothing needs attention."`
 
-| Kind            | Fires when                                                                                                                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bill_due`      | a bill is expected within `bills_days` (default 3) and is not paid; overdue up to two weeks is `high`                                                                                           |
-| `card_due`      | a card owes money and its payment day (set on the agent) falls within `card_days` (default 5)                                                                                                   |
-| `budget_pace`   | a budget is at least 80% spent **and** at least 15 points ahead of the calendar month, or is over                                                                                               |
-| `unusual_spend` | a spend today is at least 3× that payee's usual (the median of earlier bookings, at least two) and at least the floor (1000 in your currency), or any single spend reaches `big_amount` (10000) |
+| Kind            | Fires when                                                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bill_due`      | a bill is expected within `bills_days` (default 3) and is not paid; overdue up to two weeks is `high`. An overdue bill is not reported when a withdrawal since a week before its due date is linked to it, or is to a payee named like it for an amount inside its band (±10%) |
+| `card_due`      | a card owes money and its payment day (set on the agent) falls within `card_days` (default 5)                                                                                                                                                                                  |
+| `budget_pace`   | a budget is at least 80% spent **and** at least 15 points ahead of the calendar month, or is over                                                                                                                                                                              |
+| `unusual_spend` | a spend today is at least 3× that payee's usual (the median of earlier bookings, at least two) and at least the floor (1000 in your currency), or any single spend reaches `big_amount` (10000)                                                                                |
 
 Every threshold is a setting on the agent (Capture → Agents → the agent → _Daily money check_) and can be
 overridden per call (`bills_days`, `card_days`, `budget_spent_percent`, `budget_ahead_points`,
-`unusual_multiple`, `unusual_floor`, `big_amount`). The card payment days are written on the agent
-as `Gold Card: 15`, one card per line; a card without a day is never reported as due.
+`unusual_multiple`, `unusual_floor`, `big_amount`). A card's payment day is part of its line under _Cards
+and loans_; a card without a day is never reported as due. `unusual_spend` reports one finding per payee,
+the largest ratio, biggest first, and skips the payees the owner listed (a catch-all account such as
+“Fallback” by default). Amounts in `title` and `detail` carry the currency symbol and thousands separators.
+
+### External ids
+
+An entry (in `record` and `record_many`) may carry `external_id`, the id it already has where it came from
+(a wallet's transaction id). It is stored on the Firefly transaction as its external id and checked first for
+duplicates, before the fuzzy day-amount-description match: the same id twice is the same transaction.
 
 ### Several at once
 

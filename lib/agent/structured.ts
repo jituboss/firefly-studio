@@ -41,6 +41,11 @@ export const entrySchema = z.object({
   budget: z.string().trim().max(120).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
   note: z.string().trim().max(500).optional(),
+  /**
+   * The id the entry already has where it came from (a wallet's transaction id). Stored on the
+   * Firefly transaction as its external id, and checked before any fuzzy duplicate matching.
+   */
+  external_id: z.string().trim().min(1).max(200).optional(),
 });
 export type StructuredEntry = z.infer<typeof entrySchema>;
 

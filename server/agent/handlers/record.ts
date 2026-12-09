@@ -43,6 +43,8 @@ function plainReason(reason: string): string {
 export interface RecordOptions {
   /** The row's position in a batch: keeps each booking's external id distinct. */
   index?: number;
+  /** The caller's own id for the entry, stored as the Firefly external id. */
+  externalId?: string;
   /** Replaces the ledger look-up for an existing entry (a batch matches against one snapshot). */
   dedupe?: (candidate: Candidate) => Promise<DuplicateHit | null>;
   /** Add `data.account_after`. Default true. */
@@ -69,7 +71,9 @@ export async function record(
       );
     }
     const candidate = spent.payload.candidate as unknown as Candidate;
-    return book(ctx, candidate, [], [], opts);
+    const kept =
+      typeof spent.payload.externalId === 'string' ? spent.payload.externalId : undefined;
+    return book(ctx, candidate, [], [], { ...opts, externalId: kept });
   }
 
   if (!!input.text === !!input.entry) {
@@ -259,7 +263,14 @@ export async function record(
   if (!input.allow_duplicate) {
     let hit: DuplicateHit | null = null;
     let sameRef = false;
-    if (candidate.externalRef && (await ledger.hasExternalId(`trx:${candidate.externalRef}`))) {
+    let sameId = false;
+    // The id the entry came with is the strongest evidence there is: check it before guessing.
+    if (entry?.external_id && (await ledger.hasExternalId(entry.external_id))) {
+      sameId = true;
+    } else if (
+      candidate.externalRef &&
+      (await ledger.hasExternalId(`trx:${candidate.externalRef}`))
+    ) {
       sameRef = true;
     } else if (opts.dedupe) {
       hit = await opts.dedupe(candidate);
@@ -271,15 +282,17 @@ export async function record(
         destination: candidate.destination,
       });
     }
-    if (sameRef || hit) {
+    if (sameId || sameRef || hit) {
       return done(
         {
           status: 'duplicate',
           message: `Not booked again: ${describe(candidate)} is already in the ledger. Send \`allow_duplicate: true\` if it is a separate payment.`,
           reasons: [
-            sameRef
-              ? 'The same provider reference is already booked.'
-              : `Matches an entry already booked: ${hit!.why}.`,
+            sameId
+              ? `An entry with external_id “${entry!.external_id}” is already booked.`
+              : sameRef
+                ? 'The same provider reference is already booked.'
+                : `Matches an entry already booked: ${hit!.why}.`,
           ],
         },
         trace,
@@ -310,7 +323,10 @@ export async function record(
       userId: ctx.userId,
       sourceId: ctx.sourceId,
       kind: 'record',
-      payload: { candidate } as unknown as Record<string, unknown>,
+      payload: {
+        candidate,
+        ...(entry?.external_id ? { externalId: entry.external_id } : {}),
+      } as unknown as Record<string, unknown>,
     });
     return done(
       {
@@ -326,7 +342,7 @@ export async function record(
     );
   }
 
-  return book(ctx, candidate, notes, trace, opts);
+  return book(ctx, candidate, notes, trace, { ...opts, externalId: entry?.external_id });
 }
 
 async function book(
@@ -339,7 +355,8 @@ async function book(
   const ledger = await ctx.ledger();
   const policy = policyOf({ sourceTag: ctx.settings.sourceTag });
   const booked = await ledger.create(candidate, {
-    externalId: `agent:${ctx.callId}${opts.index === undefined ? '' : `:${opts.index}`}`,
+    externalId:
+      opts.externalId ?? `agent:${ctx.callId}${opts.index === undefined ? '' : `:${opts.index}`}`,
     applyRules: policy.applyRules,
     note: `Recorded by the agent “${ctx.label}” via Firefly Studio`,
   });

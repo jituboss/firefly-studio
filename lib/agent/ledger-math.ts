@@ -152,3 +152,37 @@ export function toInsightRows(splits: readonly SplitRow[], by: GroupBy): Insight
 
 /** Money as the agent should read it: two places, never Firefly's twelve. */
 export const money2 = (value: string | Decimal): string => toDecimal(value).toFixed(2);
+
+/**
+ * Is this split paying off a card (or filed under a category the owner says is not spending)?
+ * A card *purchase* counts when it is made, so the later payment must not count again.
+ */
+export function isCardPayment(
+  split: Pick<SplitRow, 'type' | 'destination_name' | 'category_name'>,
+  cards: ReadonlySet<string>,
+  categories: ReadonlySet<string>,
+): boolean {
+  if (split.type !== 'withdrawal' && split.type !== 'transfer') return false;
+  if (cards.has((split.destination_name ?? '').trim().toLowerCase())) return true;
+  return (
+    split.type === 'withdrawal' && categories.has((split.category_name ?? '').trim().toLowerCase())
+  );
+}
+
+export interface Excluded<T> {
+  kept: T[];
+  excluded: T[];
+}
+
+/** Split rows into spending and card payments. */
+export function withoutCardPayments<
+  T extends Pick<SplitRow, 'type' | 'destination_name' | 'category_name'>,
+>(rows: readonly T[], cards: ReadonlySet<string>, categories: ReadonlySet<string>): Excluded<T> {
+  const kept: T[] = [];
+  const excluded: T[] = [];
+  for (const row of rows) (isCardPayment(row, cards, categories) ? excluded : kept).push(row);
+  return { kept, excluded };
+}
+
+/** One decimal place, as a number (percent and usage figures). */
+export const round1 = (value: number): number => Math.round(value * 10) / 10;
