@@ -10,6 +10,17 @@ Each released version is published to Docker Hub as
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-09
+
+**Dependency updates.** No behaviour changes.
+
+### Changed
+
+- Production dependencies (minor/patch): `@radix-ui/react-dropdown-menu` 2.2.2, `@radix-ui/react-slot` 1.5.1,
+  `@sentry/nextjs` 11.23.0, `@tanstack/react-query` 5.108.5, `@tanstack/react-virtual` 3.14.32, `ioredis` 6.1.1,
+  `lucide-react` 1.88.0, `nodemailer` 10.6.3, `recharts` 3.11.3, `tailwind-merge` 3.7.3.
+- Dev dependencies: `@vitejs/plugin-react` 6.3.1, `playwright` 1.65.2, `postcss` 8.5.34, `prettier` 3.10.2.
+
 ## [0.18.1] - 2026-12-09
 
 **Transfers and account names, fixed.** Found by dry-running a real setup against the Agents API; the
