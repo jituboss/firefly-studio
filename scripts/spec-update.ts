@@ -53,8 +53,14 @@ function operationMap(doc: SpecDoc): Map<string, string> {
 }
 
 async function findLatestVersion(): Promise<string> {
+  // Anonymous calls share a small hourly limit per address, which CI runners exhaust.
+  const token = process.env.GITHUB_TOKEN;
   const response = await fetch(REPO_CONTENTS, {
-    headers: { accept: 'application/vnd.github+json', 'user-agent': 'firefly-studio-spec-update' },
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'firefly-studio-spec-update',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
   });
   if (!response.ok) {
     throw new Error(`GitHub contents API returned ${response.status} ${response.statusText}`);

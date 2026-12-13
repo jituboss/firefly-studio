@@ -401,6 +401,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --prefer-offline
       - name: Check for a newer Firefly III specification
         run: pnpm spec:update --check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       # The committed spec/generated output must match what the script produces.
       - name: Verify generated output is current
