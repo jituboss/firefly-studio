@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { managedFireflyUsers } from '@/server/db/schema';
 import { open, seal } from '@/server/crypto';
+import { sealContext } from '@/server/crypto/contexts';
 import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 
@@ -62,7 +63,7 @@ export class ManagedProvisioningError extends Error {
   }
 }
 
-const context = (id: string) => `managed-firefly:${id}:password`;
+const context = sealContext.managedPassword;
 
 // --- the cookie jar -------------------------------------------------------
 // Firefly's web routes are session based, so these calls carry cookies by hand

@@ -10,6 +10,9 @@ door (`ingest_sources.kind`).
 Programs and AI assistants are **not** Capture sources: they connect under the **Agents** tab (`docs/AGENTS.md`) with their own
 tokens. They do use the rules and account mappings you keep here, read-only.
 
+Suspending or deleting an account stops its tokens at once; deleting it also removes
+them and everything stored with them.
+
 ## How a message is handled
 
 1. **Stored** — the raw text is sealed (AES-GCM) and deleted after `CAPTURE_RETENTION_DAYS` (90).

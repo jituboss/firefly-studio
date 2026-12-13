@@ -1,17 +1,19 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { mfaCredentials, mfaRecoveryCodes } from '@/server/db/schema';
 import { open, seal, CURRENT_KEY_VERSION } from '@/server/crypto';
+import { sealContext } from '@/server/crypto/contexts';
 import { getEnv } from '@/lib/env';
 import {
   generateRecoveryCodes,
   generateTotpSecret,
   normaliseRecoveryCode,
   totpUri,
-  verifyTotp,
+  matchTotpStep,
+  TOTP_PERIOD_SECONDS,
 } from '@/lib/totp';
 
 /**
@@ -27,7 +29,9 @@ import {
  * consulted at sign-in.
  */
 
-const MFA_CONTEXT = 'mfa:totp';
+const MFA_CONTEXT = sealContext.mfaSecret;
+
+const stepStart = (step: number) => new Date(step * TOTP_PERIOD_SECONDS * 1000);
 
 export interface MfaStatus {
   enrolled: boolean;
@@ -153,13 +157,14 @@ export async function confirmTotpEnrolment(
   const secret = await readSecret(userId);
   if (!secret) return { error: 'Start enrolment again — no pending setup was found.' };
 
-  if (!verifyTotp(secret, code)) {
+  const step = matchTotpStep(secret, code);
+  if (step === null) {
     return { error: 'That code is not right. Check your authenticator app and try again.' };
   }
 
   await db
     .update(mfaCredentials)
-    .set({ confirmedAt: new Date(), lastUsedAt: new Date(), updatedAt: new Date() })
+    .set({ confirmedAt: new Date(), lastUsedAt: stepStart(step), updatedAt: new Date() })
     .where(and(eq(mfaCredentials.userId, userId), eq(mfaCredentials.type, 'totp')));
 
   const codes = generateRecoveryCodes();
@@ -185,12 +190,22 @@ export async function verifyMfaCode(userId: string, code: string): Promise<boole
   const secret = await readSecret(userId);
   if (!secret) return false;
 
-  if (verifyTotp(secret, code)) {
-    await db
+  const step = matchTotpStep(secret, code);
+  if (step !== null) {
+    // A code is good once: `lastUsedAt` holds the start of the last step spent,
+    // and the single conditional UPDATE settles two requests racing for it.
+    const spent = await db
       .update(mfaCredentials)
-      .set({ lastUsedAt: new Date() })
-      .where(and(eq(mfaCredentials.userId, userId), eq(mfaCredentials.type, 'totp')));
-    return true;
+      .set({ lastUsedAt: stepStart(step) })
+      .where(
+        and(
+          eq(mfaCredentials.userId, userId),
+          eq(mfaCredentials.type, 'totp'),
+          or(isNull(mfaCredentials.lastUsedAt), lt(mfaCredentials.lastUsedAt, stepStart(step))),
+        ),
+      )
+      .returning({ id: mfaCredentials.id });
+    return spent.length > 0;
   }
 
   return consumeRecoveryCode(userId, code);
@@ -224,11 +239,12 @@ async function consumeRecoveryCode(userId: string, code: string): Promise<boolea
     const b = Buffer.from(target);
     if (a.length !== b.length || !timingSafeEqual(a, b)) continue;
 
-    await db
+    const spent = await db
       .update(mfaRecoveryCodes)
       .set({ usedAt: new Date() })
-      .where(eq(mfaRecoveryCodes.id, row.id));
-    return true;
+      .where(and(eq(mfaRecoveryCodes.id, row.id), isNull(mfaRecoveryCodes.usedAt)))
+      .returning({ id: mfaRecoveryCodes.id });
+    return spent.length > 0;
   }
 
   return false;

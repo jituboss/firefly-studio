@@ -4,10 +4,11 @@ import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { ingestMessages, ingestSources } from '@/server/db/schema';
 import { open, seal } from '@/server/crypto';
+import { sealContext } from '@/server/crypto/contexts';
 import { normaliseForHash } from '@/lib/ingest/body';
 import type { MessageStatus, TraceStep } from '@/lib/ingest/types';
 
-const context = (id: string) => `ingest-message:${id}:raw`;
+const context = sealContext.ingestMessage;
 
 export const contentHash = (text: string): string =>
   createHash('sha256').update(normaliseForHash(text)).digest('hex');

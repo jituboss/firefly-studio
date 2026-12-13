@@ -27,6 +27,7 @@ export const REDACT_PATHS = [
   'tokenCiphertext',
   'token_ciphertext',
   'APP_ENCRYPTION_KEY',
+  'APP_ENCRYPTION_KEY_PREVIOUS',
   'AUTH_SECRET',
   'DATABASE_URL',
   '*.authorization',

@@ -18,6 +18,9 @@ Redis is a cache and does not need a backup.
 > text and AI provider keys are encrypted with it. With the key lost, those
 > cannot be recovered: connections must be added again and two-factor reset.
 >
+> After [rotating the key](KEY_ROTATION.md), older dumps still need the old key;
+> keep it as long as you keep them.
+>
 > Store the key apart from the dumps. Someone who has both can read the tokens.
 
 ## Back up

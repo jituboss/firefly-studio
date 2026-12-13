@@ -1,4 +1,5 @@
 import 'server-only';
+import { isActiveAccount } from '@/server/auth/active';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { fireflyConnections, users } from '@/server/db/schema';
@@ -102,7 +103,7 @@ export async function ownerOf(
   const [row] = await db
     .select({ timezone: users.timezone, isDemo: users.isDemo })
     .from(users)
-    .where(eq(users.id, userId))
+    .where(and(eq(users.id, userId), isActiveAccount))
     .limit(1);
   return row ? { timezone: row.timezone ?? 'UTC', isDemo: !!row.isDemo } : null;
 }

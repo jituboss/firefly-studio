@@ -7,6 +7,7 @@ import { createMockFirefly, MOCK_BASE_URL, spec } from '../mocks/firefly';
 // DNS and SSRF rules have their own tests in url-guard.test.ts.
 vi.mock('@/server/firefly/url-guard', () => ({
   resolveAndCheck: vi.fn(),
+  guardedLookup: vi.fn(),
   UrlGuardError: class extends Error {},
 }));
 

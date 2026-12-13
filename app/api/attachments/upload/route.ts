@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { guardedFetch } from '@/server/firefly/guarded-fetch';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { invalidateTags } from '@/server/firefly/cache';
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
 
   try {
     // Step 1 — create the record.
-    const createResponse = await fetch(`${connection.baseUrl}/api/v1/attachments`, {
+    const createResponse = await guardedFetch(`${connection.baseUrl}/api/v1/attachments`, {
       method: 'POST',
       redirect: 'manual',
       headers: { ...headers, 'content-type': 'application/json' },
@@ -96,7 +97,7 @@ export async function POST(request: NextRequest) {
     const created = (await createResponse.json()) as { data: { id: string } };
 
     // Step 2 — upload the bytes.
-    const uploadResponse = await fetch(
+    const uploadResponse = await guardedFetch(
       `${connection.baseUrl}/api/v1/attachments/${created.data.id}/upload`,
       {
         method: 'POST',

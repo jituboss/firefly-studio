@@ -10,6 +10,9 @@ the same pipeline — **your** account mappings, rules, payee aliases, category 
 ignores — and the same gates (an unknown payee goes to the fallback and is flagged; nothing in the
 text becomes a new account). Agents read that configuration; only you can change it.
 
+Suspending or deleting an account stops its tokens at once; deleting it also removes
+them and everything stored with them.
+
 ## Connecting one
 
 Capture → Agents → **Connect an agent**. Pick a name and what it may do, then copy the token — it is shown once

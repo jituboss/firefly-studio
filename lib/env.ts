@@ -37,6 +37,8 @@ const serverSchema = z.object({
   DATABASE_URL: z.string().startsWith('postgres'),
 
   APP_ENCRYPTION_KEY: base64Bytes(32),
+  /** Set only while rotating: values sealed with it stay readable (docs/KEY_ROTATION.md). */
+  APP_ENCRYPTION_KEY_PREVIOUS: base64Bytes(32).optional(),
   AUTH_SECRET: base64Bytes(32),
 
   REDIS_URL: z.string().startsWith('redis').optional(),

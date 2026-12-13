@@ -1,4 +1,5 @@
 import 'server-only';
+import { guardedFetch } from '@/server/firefly/guarded-fetch';
 import { resolveAndCheck, normaliseBaseUrl } from '@/server/firefly/url-guard';
 import {
   extractJson,
@@ -76,7 +77,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await guardedFetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),

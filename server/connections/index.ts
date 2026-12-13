@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { connectionPublicColumns, fireflyConnections } from '@/server/db/schema';
 import { open, seal, tokenHint } from '@/server/crypto';
+import { sealContext } from '@/server/crypto/contexts';
 import type { InstanceInfo, RemoteUser } from '@/server/firefly/probe';
 
 /**
@@ -21,7 +22,7 @@ export type PublicConnection = Pick<
 >;
 
 /** The crypto context binds a sealed token to its own row (see server/crypto). */
-const context = (connectionId: string) => `connection:${connectionId}:token`;
+const context = sealContext.connectionToken;
 
 export async function listConnections(userId: string): Promise<PublicConnection[]> {
   return db

@@ -27,6 +27,7 @@ const TARGETS = [
   // alone, because the case it exists for — an instance with no administrator —
   // is one an operator can only fix from inside the running container.
   { entry: 'scripts/user-admin.ts', out: 'dist/user-admin.cjs' },
+  { entry: 'scripts/rotate-key.ts', out: 'dist/rotate-key.cjs' },
 ];
 
 async function main() {

@@ -72,7 +72,10 @@ export async function dispatch(input: DispatchInput): Promise<DispatchResult> {
   }
 
   const owner = await ownerOf(source.userId);
-  if (!owner || owner.isDemo) {
+  if (!owner) {
+    return bare(403, refused('unauthorized', 'The account behind this token is not active.'));
+  }
+  if (owner.isDemo) {
     return bare(403, refused('demo_account', 'Agents are switched off for the demo account.'));
   }
   if (source.status === 'paused') {

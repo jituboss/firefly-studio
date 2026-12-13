@@ -1,4 +1,5 @@
 import 'server-only';
+import { activeUserIds } from '@/server/auth/active';
 import { and, inArray, isNotNull, lte, sql, eq } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { ingestMessages } from '@/server/db/schema';
@@ -49,6 +50,7 @@ export async function sweepOnce(): Promise<{
     .where(
       and(
         inArray(ingestMessages.status, ['received', 'failed']),
+        inArray(ingestMessages.userId, activeUserIds()),
         isNotNull(ingestMessages.nextAttemptAt),
         lte(ingestMessages.nextAttemptAt, new Date()),
       ),
@@ -60,7 +62,13 @@ export async function sweepOnce(): Promise<{
   const waited = await db
     .select({ id: ingestMessages.id })
     .from(ingestMessages)
-    .where(and(eq(ingestMessages.status, 'held'), lte(ingestMessages.nextAttemptAt, new Date())))
+    .where(
+      and(
+        eq(ingestMessages.status, 'held'),
+        lte(ingestMessages.nextAttemptAt, new Date()),
+        inArray(ingestMessages.userId, activeUserIds()),
+      ),
+    )
     .limit(20);
   let flushed = 0;
   for (const row of waited) {

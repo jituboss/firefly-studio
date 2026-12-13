@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { getEnv } from '@/lib/env';
 import { logger } from '@/lib/logger';
 import { FIREFLY_TRACE_HEADER } from '@/lib/request-id';
+import { guardedFetch } from './guarded-fetch';
 import { resolveAndCheck, UrlGuardError } from './url-guard';
 
 /**
@@ -79,7 +80,7 @@ export async function callFirefly<T>(options: FireflyCallOptions): Promise<T> {
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await guardedFetch(url, {
       method,
       signal: controller.signal,
       // Never follow redirects: a 302 is a second destination we did not vet.

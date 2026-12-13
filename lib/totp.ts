@@ -98,35 +98,45 @@ export function totp(secretBase32: string, atMs: number = Date.now()): string {
 }
 
 /**
- * Check a submitted code against the accepted window.
+ * Check a submitted code against the accepted window, and say which time step it
+ * belongs to so the caller can refuse to take that step twice.
  *
  * Compares in constant time. A naive `===` on a 6-digit code leaks, through
  * timing, how many leading digits were right — which turns a 10^6 search into
  * roughly 60 guesses.
  */
-export function verifyTotp(
+export function matchTotpStep(
   secretBase32: string,
   code: string,
   atMs: number = Date.now(),
   window: number = TOTP_WINDOW,
-): boolean {
+): number | null {
   const candidate = code.replace(/\s/g, '');
-  if (!/^\d{6}$/.test(candidate)) return false;
+  if (!/^\d{6}$/.test(candidate)) return null;
 
   const secret = base32Decode(secretBase32);
   const counter = Math.floor(atMs / 1000 / TOTP_PERIOD_SECONDS);
 
-  let matched = false;
+  let matched: number | null = null;
   for (let drift = -window; drift <= window; drift += 1) {
     const expected = hotp(secret, counter + drift);
     const a = Buffer.from(expected);
     const b = Buffer.from(candidate);
     // Do not early-return: running the full loop keeps the time taken
     // independent of which step matched.
-    if (a.length === b.length && timingSafeEqual(a, b)) matched = true;
+    if (a.length === b.length && timingSafeEqual(a, b)) matched = counter + drift;
   }
 
   return matched;
+}
+
+export function verifyTotp(
+  secretBase32: string,
+  code: string,
+  atMs: number = Date.now(),
+  window: number = TOTP_WINDOW,
+): boolean {
+  return matchTotpStep(secretBase32, code, atMs, window) !== null;
 }
 
 /**

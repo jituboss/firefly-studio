@@ -22,9 +22,9 @@ presentation and workflow layer with its own identity system, so you sign in her
 attach your own Firefly instance with a Personal Access Token. Your ledger never moves,
 and you can keep using Firefly III's own UI alongside it.
 
-> **Status: beta.** The whole money-management, reporting and automation surface
-> works against your own instance, and is what the demo below runs on. It is not yet
-> hardened for a hostile network — see [Security](#security) — and it is English-only.
+> **Status: 1.0.** Money management, reporting and automation work against your own
+> instance. It has had a [security self-review](docs/SECURITY_REVIEW.md) but no
+> independent audit — see [Security](#security). The interface is English-only.
 
 ## Try it
 
@@ -109,9 +109,8 @@ one — and the dashboard finds its figures, which are keyed by that currency.
 - **Installable** — web manifest and service worker, an offline page, and a cache that deliberately holds no financial data
 - **Accessible** — an axe-core gate over every main route in both themes with zero violations, a text alternative for every chart, and a typed error state for every kind of failure
 
-**Not yet:** translations, an end-to-end test suite, and the remaining hardening listed
-under [Security](#security). A few things are blocked on Firefly III itself rather than
-on this: the export centre (all nine `/data/export/*` endpoints return HTTP 500 on
+**Not yet:** translations. A few things are blocked on Firefly III itself rather than on
+this: the export centre (all nine `/data/export/*` endpoints returned HTTP 500 on
 6.5.5), Firefly OAuth2 sign-in, and scheduled report delivery.
 
 ## Quick start
@@ -230,7 +229,8 @@ them. The ones worth knowing:
 | Variable                         | Default   | What it does                                                  |
 | -------------------------------- | --------- | ------------------------------------------------------------- |
 | `APP_ENCRYPTION_KEY`             | —         | **Required.** Decrypts every stored Firefly token.            |
-| `AUTH_SECRET`                    | —         | **Required.** Signs sessions.                                 |
+| `APP_ENCRYPTION_KEY_PREVIOUS`    | —         | Old key, only while [rotating](docs/KEY_ROTATION.md).         |
+| `AUTH_SECRET`                    | —         | **Required.** Signs the two-factor step.                      |
 | `DATABASE_URL`                   | —         | **Required.** Postgres connection string.                     |
 | `REDIS_URL`                      | unset     | Response cache. Falls back to an in-process map.              |
 | `FIREFLY_ALLOW_PRIVATE_NETWORKS` | `false`   | Allow LAN/loopback Firefly URLs. See [Security](#security).   |
@@ -295,27 +295,30 @@ Two things to get right before exposing this:
 
 - **Set `FIREFLY_ALLOW_PRIVATE_NETWORKS=false` on anything internet-facing.** The Firefly
   base URL is supplied by the user, which makes SSRF the primary risk in this design;
-  [docs/SECURITY.md](docs/SECURITY.md) describes the guard and what is still untested
-  about it.
+  [docs/SECURITY.md](docs/SECURITY.md) describes the guard.
 - **Back up `APP_ENCRYPTION_KEY` separately from your database.** It decrypts every stored
-  token. Losing it means every user re-enters theirs.
+  token. Losing it means every user re-enters theirs. It can be
+  [rotated](docs/KEY_ROTATION.md) without anyone reconnecting.
 
-Hardening is not finished: encryption-key rotation, a load test and an independent review
-are still open, though CSRF protection, dependency scanning and secret scanning have
-landed. Treat this as beta software — fine on a private network or behind an
-authenticating proxy, not yet audited for a hostile one.
-[docs/SECURITY.md](docs/SECURITY.md) lists every known gap by name, says what is in scope,
-and explains how to report something privately.
+The 1.0 [security review](docs/SECURITY_REVIEW.md) was a self-review, not an independent
+audit; it lists what was fixed and the gaps that remain.
+[docs/SECURITY.md](docs/SECURITY.md) says what is in scope and how to report something
+privately.
 
 ## Documentation
 
 **Running it**
 
-|                                      |                                                                 |
-| ------------------------------------ | --------------------------------------------------------------- |
-| [deploy/truenas/](deploy/truenas/)   | A complete single-file deployment, and the traps in it          |
-| [docs/SECURITY.md](docs/SECURITY.md) | Known gaps, what is in scope, how to report something privately |
-| [CHANGELOG.md](CHANGELOG.md)         | What changed, by version                                        |
+|                                              |                                                        |
+| -------------------------------------------- | ------------------------------------------------------ |
+| [docs/user/](docs/user/README.md)            | Install, configure, first sign-in, troubleshooting     |
+| [deploy/truenas/](deploy/truenas/)           | A complete single-file deployment, and the traps in it |
+| [docs/DEPLOY.md](docs/DEPLOY.md)             | Coolify, Railway and Vercel templates                  |
+| [docs/BACKUP.md](docs/BACKUP.md)             | Backup and restore                                     |
+| [docs/ROLLBACK.md](docs/ROLLBACK.md)         | Upgrades, migrations and rolling back                  |
+| [docs/KEY_ROTATION.md](docs/KEY_ROTATION.md) | Changing the encryption key                            |
+| [docs/SECURITY.md](docs/SECURITY.md)         | What is in scope and how to report something privately |
+| [CHANGELOG.md](CHANGELOG.md)                 | What changed, by version                               |
 
 **Working on it**
 
@@ -325,6 +328,7 @@ and explains how to report something privately.
 | [docs/LEARNING.md](docs/LEARNING.md)         | Start here if you are picking this project up — the "why" and the gotchas |
 | [docs/adr/](docs/adr/)                       | Architecture decision records                                             |
 | [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) | Plan, API coverage, backlog and the verification logs behind each feature |
+| [docs/TESTING.md](docs/TESTING.md)           | Unit, contract, end-to-end and visual tests                               |
 | [docs/RELEASING.md](docs/RELEASING.md)       | Cutting and publishing a release                                          |
 | [spec/README.md](spec/README.md)             | How the vendored Firefly API spec is maintained                           |
 
@@ -333,6 +337,7 @@ and explains how to report something privately.
 ```bash
 pnpm dev              # dev server
 pnpm test             # unit tests
+pnpm test:e2e         # journeys against a running stack (docs/TESTING.md)
 pnpm lint             # includes the four enforced rules
 pnpm typecheck
 pnpm build

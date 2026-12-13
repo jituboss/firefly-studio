@@ -70,6 +70,9 @@ export async function disableMfaAction(_prev: MfaState, formData: FormData): Pro
   const session = await requireSession();
   const password = String(formData.get('password') ?? '');
 
+  const limit = await consumeRateLimit(`reauth:${session.user.id}`, 5, 15 * 60_000);
+  if (!limit.allowed) return { error: 'Too many attempts. Wait a few minutes and try again.' };
+
   const digest = session.user.passwordHash;
   if (!digest || !(await verifyPassword(digest, password))) {
     return { error: 'That password is not correct.' };

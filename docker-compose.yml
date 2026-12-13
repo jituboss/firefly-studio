@@ -61,8 +61,10 @@ services:
       REDIS_URL: redis://redis:6379
       # Dev-only placeholder keys. Generate real ones for any real deployment:
       #   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-ZGV2LW9ubHktZG8tbm90LXVzZS1pbi1wcm9kdWN0aW9uIQ==}
-      AUTH_SECRET: ${AUTH_SECRET:-ZGV2LW9ubHktYXV0aC1zZWNyZXQtcmVwbGFjZS1tZS1wbHo=}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-ZGV2LW9ubHktZG8tbm90LXVzZS1pbi1wcm9kdWN0aTA=}
+      # E23-05 — set only while rotating; see docs/KEY_ROTATION.md.
+      APP_ENCRYPTION_KEY_PREVIOUS: ${APP_ENCRYPTION_KEY_PREVIOUS:-}
+      AUTH_SECRET: ${AUTH_SECRET:-ZGV2LW9ubHktYXV0aC1zZWNyZXQtcmVwbGFjZS1tZTA=}
       # E2-28 — mail. Defaults to the console transport so the stack works with
       # no mail provider; point MAIL_TRANSPORT at the mailpit service below
       # (--profile mail) to exercise a real SMTP path locally.

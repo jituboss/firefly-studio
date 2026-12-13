@@ -52,3 +52,17 @@ export async function consumeToken(
 
   return row ?? null;
 }
+
+/** Spend every outstanding token of one purpose. */
+export async function revokeTokens(userId: string, purpose: TokenPurpose): Promise<void> {
+  await db
+    .update(emailTokens)
+    .set({ consumedAt: new Date() })
+    .where(
+      and(
+        eq(emailTokens.userId, userId),
+        eq(emailTokens.purpose, purpose),
+        isNull(emailTokens.consumedAt),
+      ),
+    );
+}

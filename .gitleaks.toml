@@ -15,7 +15,7 @@ description = "APP_ENCRYPTION_KEY or AUTH_SECRET with a real value"
 # 32 bytes base64 is 44 characters ending in '='. The placeholders in
 # .env.example and docker-compose.yml are deliberately shorter or obviously
 # fake, and are allowlisted below.
-regex = '''(?i)(APP_ENCRYPTION_KEY|AUTH_SECRET)\s*[:=]\s*['"]?([A-Za-z0-9+/]{43}=)'''
+regex = '''(?i)(APP_ENCRYPTION_KEY(?:_PREVIOUS)?|AUTH_SECRET)\s*[:=]\s*['"]?([A-Za-z0-9+/]{43}=)'''
 tags = ["key", "firefly-studio"]
 
 [[rules]]

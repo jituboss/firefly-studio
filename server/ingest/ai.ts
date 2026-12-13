@@ -3,10 +3,11 @@ import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { ingestMessages, userAiSettings } from '@/server/db/schema';
 import { open, seal, tokenHint } from '@/server/crypto';
+import { sealContext } from '@/server/crypto/contexts';
 import { getEnv } from '@/lib/env';
 import type { AiConfig, Provider } from './llm';
 
-const context = (userId: string) => `ai-settings:${userId}:key`;
+const context = sealContext.aiKey;
 
 export interface PublicAiSettings {
   provider: Provider;

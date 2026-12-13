@@ -245,8 +245,18 @@ export function isGuardedPath(method: string, path: string): boolean {
   return false;
 }
 
+/** `..%2F` is one segment to the patterns but may be two to the server behind them. */
+function hasHiddenDotSegment(path: string): boolean {
+  try {
+    return decodeURIComponent(path).split(/[\\/]/).includes('..');
+  } catch {
+    return true;
+  }
+}
+
 /** Is this path in the spec at all? Anything unknown is refused. */
 export function isKnownPath(method: string, path: string): boolean {
+  if (hasHiddenDotSegment(path)) return false;
   return FIREFLY_OPERATIONS.some(
     (operation) =>
       operation.method.toUpperCase() === method.toUpperCase() &&

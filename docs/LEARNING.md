@@ -5,6 +5,23 @@
 > Together they should let a different AI assistant (Gemini, ChatGPT, a different Claude
 > session, a human) pick this project up with no other context.
 
+## 1.0.0 (2026-12-13)
+
+Read this before the older sections below, which describe `v0.12.0`.
+
+- E24, E25, E23-05 and E23-07 are done. Still open from P0/P1: translations and
+  locale formatting (E21-07/08), the load test (E22-09), and the items blocked on
+  Firefly III.
+- **Every token-authenticated or background path must check the account is
+  active** (`server/auth/active.ts`). `getSession` only covers the browser.
+- **Account deletion is a soft delete, so nothing cascades from `users`.** A new
+  credential table belongs in `server/auth/erase.ts`.
+- **A new sealed column belongs in three places:** `server/crypto/contexts.ts`,
+  `server/crypto/rotate.ts` and `docs/KEY_ROTATION.md`.
+- **Requests to a user-supplied address go through `guardedFetch`,** never `fetch`.
+- A local `.env` feeds `docker compose`, so a rehearsal of CI needs
+  `--env-file /dev/null`. It once hid invalid default keys.
+
 **Last updated:** 2026-09-30, at `v0.12.0`. Written by an outgoing AI coding assistant for whoever continues this work.
 
 **0.12.0** closed the seven product P1s: the customizable dashboard (E3-12), onboarding presets

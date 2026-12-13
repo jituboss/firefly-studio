@@ -1,4 +1,5 @@
 import 'server-only';
+import { isActiveAccount } from '@/server/auth/active';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { ingestMessages, users } from '@/server/db/schema';
@@ -55,9 +56,11 @@ export async function receive(input: {
   const [owner] = await db
     .select({ isDemo: users.isDemo })
     .from(users)
-    .where(eq(users.id, source.userId))
+    .where(and(eq(users.id, source.userId), isActiveAccount))
     .limit(1);
-  if (owner?.isDemo) {
+  // Suspended or deleted: the same answer as a revoked token.
+  if (!owner) return unauthorised;
+  if (owner.isDemo) {
     return {
       httpStatus: 403,
       body: { success: false, message: 'Capture is switched off for the demo account.' },

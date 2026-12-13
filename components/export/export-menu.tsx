@@ -1,5 +1,6 @@
 'use client';
 
+import { rowsToCsv } from '@/lib/csv';
 import * as React from 'react';
 import { Download, FileSpreadsheet, FileText, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,27 +33,7 @@ export interface ExportOption {
   run: () => void | Promise<void>;
 }
 
-/**
- * RFC 4180 quoting. A category called `Food, drink` or a note containing a
- * newline would otherwise shift every following column by one.
- */
-function toCsvCell(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return '';
-  const text = String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-export function rowsToCsv(rows: ExportRow[]): string {
-  if (rows.length === 0) return '';
-  // Union of every row's keys, not just the first row's, so an optional column
-  // present only on later rows is not silently dropped.
-  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
-  const lines = [
-    columns.map(toCsvCell).join(','),
-    ...rows.map((row) => columns.map((column) => toCsvCell(row[column])).join(',')),
-  ];
-  return lines.join('\r\n');
-}
+export { rowsToCsv };
 
 export function downloadCsv(filename: string, rows: ExportRow[]) {
   // The BOM is what makes Excel read the file as UTF-8 instead of the local

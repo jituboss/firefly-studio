@@ -1,5 +1,6 @@
 'use server';
 
+import { eraseAccountSecrets } from '@/server/auth/erase';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
@@ -111,6 +112,9 @@ export async function deleteAccountAction(
     return { error: 'Enter your password to confirm.' };
   }
 
+  const limit = await consumeRateLimit(`reauth:${session.user.id}`, 5, 15 * 60_000);
+  if (!limit.allowed) return { error: 'Too many attempts. Wait a few minutes and try again.' };
+
   // Re-authenticate: a deletion reached from an already-open session is
   // exactly the case a stolen laptop produces.
   const digest = session.user.passwordHash;
@@ -146,6 +150,7 @@ export async function deleteAccountAction(
     .where(eq(users.id, session.user.id));
 
   await revokeAllSessions(session.user.id);
+  await eraseAccountSecrets(session.user.id);
   await destroyCurrentSession();
 
   redirect('/sign-in?deleted=1');

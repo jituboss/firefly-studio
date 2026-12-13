@@ -133,6 +133,8 @@ services:
       REDIS_URL: redis://redis:6379
 
       APP_ENCRYPTION_KEY: CHANGE_ME_app_encryption_key_base64_32_bytes
+      # Only while rotating the key above: the old value goes here (docs/KEY_ROTATION.md).
+      APP_ENCRYPTION_KEY_PREVIOUS: ''
       AUTH_SECRET: CHANGE_ME_auth_secret_base64_32_bytes
 
       # Mailtrap, on the submission port. SMTP_SECURE is deliberately absent:

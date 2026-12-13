@@ -10,8 +10,8 @@ import { users, userPreferences } from '@/server/db/schema';
 import { getEnv } from '@/lib/env';
 import { hashPassword, scorePassword, verifyPassword } from './password';
 import { breachMessage, checkPasswordBreached } from './breach';
-import { createSession, destroyCurrentSession, revokeAllSessions } from './session';
-import { consumeToken, issueToken } from './tokens';
+import { createSession, destroyCurrentSession, getSession, revokeAllSessions } from './session';
+import { consumeToken, issueToken, revokeTokens } from './tokens';
 import { getLandingPage } from '@/server/preferences';
 import { consumeRateLimit, EMAIL_LIMIT, LOGIN_LIMIT } from './rate-limit';
 import { recordAudit } from '@/server/audit';
@@ -30,6 +30,9 @@ export interface ActionState {
   notice?: string;
   fieldErrors?: Record<string, string>;
 }
+
+/** Identical for a new and a taken address, so sign-up does not reveal which. */
+const SIGN_UP_NOTICE = 'Check your email to confirm your address.';
 
 const emailSchema = z.email('Enter a valid email address.').max(254);
 
@@ -78,10 +81,7 @@ export async function signUpAction(_prev: ActionState, formData: FormData): Prom
     // Do not reveal that the address is taken. Tell the same story either way
     // and let the (unsent) email be the differentiator.
     await recordAudit({ action: 'auth.signup.duplicate', ...meta, metadata: { email } });
-    return {
-      notice:
-        'Check your email to confirm your address. If an account already exists, we have sent a sign-in reminder instead.',
-    };
+    return { notice: SIGN_UP_NOTICE };
   }
 
   const passwordHash = await hashPassword(password);
@@ -127,7 +127,7 @@ export async function signUpAction(_prev: ActionState, formData: FormData): Prom
     });
   }
 
-  return { notice: 'Check your email to confirm your address.' };
+  return { notice: SIGN_UP_NOTICE };
 }
 
 // ---------------------------------------------------------------------------
@@ -147,10 +147,14 @@ export async function verifyEmailAction(token: string): Promise<{ ok: boolean; m
 
   const meta = await requestMeta();
   await recordAudit({ userId: consumed.userId, action: 'auth.email_verified', ...meta });
-  await createSession(consumed.userId, {
-    ip: meta.ip ?? undefined,
-    userAgent: meta.userAgent ?? undefined,
-  });
+  // Only when nobody is signed in here: otherwise a link sent by someone else
+  // would quietly move this browser into their account.
+  if (!(await getSession())) {
+    await createSession(consumed.userId, {
+      ip: meta.ip ?? undefined,
+      userAgent: meta.userAgent ?? undefined,
+    });
+  }
 
   return { ok: true, message: 'Email confirmed.' };
 }
@@ -334,6 +338,8 @@ export async function resetPasswordAction(
     .update(users)
     .set({ passwordHash, emailVerifiedAt: new Date(), updatedAt: new Date() })
     .where(eq(users.id, consumed.userId));
+
+  await revokeTokens(consumed.userId, 'reset_password');
 
   // A reset is a credential change: every existing session dies.
   await revokeAllSessions(consumed.userId);

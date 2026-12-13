@@ -1,5 +1,6 @@
 'use server';
 
+import { eraseAccountSecrets } from '@/server/auth/erase';
 import { revalidatePath } from 'next/cache';
 import { eq } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -271,6 +272,7 @@ async function deleteUser(formData: FormData): Promise<AdminActionState> {
     .where(eq(users.id, resolved.row.id));
 
   await revokeAllSessions(resolved.row.id);
+  await eraseAccountSecrets(resolved.row.id);
 
   revalidatePath('/admin');
   return { notice: `${resolved.row.email} has been deleted.` };

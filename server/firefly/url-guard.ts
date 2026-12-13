@@ -1,6 +1,7 @@
 import 'server-only';
+import { lookup as dnsLookup } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { isIP, type LookupFunction } from 'node:net';
 import { getEnv } from '@/lib/env';
 
 /**
@@ -82,7 +83,7 @@ function isAlwaysBlocked(address: string, family: number): boolean {
   const lower = address.toLowerCase();
   // IPv6 link-local and unique-local, plus the metadata alias.
   return (
-    lower.startsWith('fe80:') ||
+    /^fe[89ab]/.test(lower) ||
     lower.startsWith('fc') ||
     lower.startsWith('fd') ||
     lower === 'fd00:ec2::254'
@@ -102,7 +103,7 @@ function isPrivate(address: string, family: number): boolean {
   }
   const lower = address.toLowerCase();
   return (
-    lower === '::1' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:')
+    lower === '::1' || lower.startsWith('fc') || lower.startsWith('fd') || /^fe[89ab]/.test(lower)
   );
 }
 
@@ -162,6 +163,42 @@ function effectiveAddress(address: string, family: number): { address: string; f
   return { address, family };
 }
 
+/** Refuse an address this server may not connect to. */
+export function assertAddressAllowed(address: string, family: number): void {
+  // Judge the address the connection would really reach.
+  const effective = effectiveAddress(address, family);
+
+  if (isAlwaysBlocked(effective.address, effective.family)) {
+    throw new UrlGuardError('That address is not permitted.', 'blocked_address');
+  }
+
+  if (isPrivate(effective.address, effective.family) && !getEnv().FIREFLY_ALLOW_PRIVATE_NETWORKS) {
+    throw new UrlGuardError(
+      'That address is on a private network, which this server does not allow.',
+      'blocked_address',
+    );
+  }
+}
+
+/**
+ * The DNS lookup the connection itself uses. Checking here, not only before the
+ * request, closes DNS rebinding: a name cannot answer differently between the
+ * check and the connect because they are the same lookup.
+ */
+export const guardedLookup: LookupFunction = (hostname, options, callback) => {
+  dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error) return callback(error, '', 0);
+    try {
+      for (const { address, family } of addresses) assertAddressAllowed(address, family);
+    } catch (refusal) {
+      return callback(refusal as NodeJS.ErrnoException, '', 0);
+    }
+    if (options.all) return callback(null, addresses);
+    const [first] = addresses;
+    return callback(null, first!.address, first!.family);
+  });
+};
+
 export interface ResolvedTarget {
   baseUrl: string;
   host: string;
@@ -170,14 +207,12 @@ export interface ResolvedTarget {
 }
 
 /**
- * Resolve the host ONCE and validate the resulting address. The caller then
- * connects to `address` with the original `Host` header, which closes the
- * DNS-rebinding window: a second lookup cannot return a different answer.
+ * Resolve the host and validate the address, to refuse early with a clear
+ * message. The connection itself must go through `guardedFetch`.
  */
 export async function resolveAndCheck(baseUrl: string): Promise<ResolvedTarget> {
   const url = new URL(baseUrl);
   const host = url.hostname;
-  const env = getEnv();
 
   let address: string;
   let family: number;
@@ -203,20 +238,8 @@ export async function resolveAndCheck(baseUrl: string): Promise<ResolvedTarget> 
     }
   }
 
-  // Judge the address the connection would really reach, but hand callers the
-  // one that was resolved: they connect to that and must not re-resolve.
-  const effective = effectiveAddress(address, family);
-
-  if (isAlwaysBlocked(effective.address, effective.family)) {
-    throw new UrlGuardError('That address is not permitted.', 'blocked_address');
-  }
-
-  if (isPrivate(effective.address, effective.family) && !env.FIREFLY_ALLOW_PRIVATE_NETWORKS) {
-    throw new UrlGuardError(
-      'That address is on a private network, which this server does not allow.',
-      'blocked_address',
-    );
-  }
+  // The caller gets what was resolved; the connection is re-checked by `guardedFetch`.
+  assertAddressAllowed(address, family);
 
   return { baseUrl, host, address, family };
 }

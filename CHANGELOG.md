@@ -8,6 +8,40 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.0.0] - 2026-12-13
+
+The first stable release. Upgrading from 0.24.x needs no database migration and no new setting.
+
+### Added
+
+- **Encryption key rotation** without reconnecting anyone: `APP_ENCRYPTION_KEY_PREVIOUS` and
+  `node dist/rotate-key.cjs` ([docs/KEY_ROTATION.md](docs/KEY_ROTATION.md)).
+- A [security review](docs/SECURITY_REVIEW.md) against OWASP ASVS Level 2. It was a self-review,
+  not an independent audit.
+
+### Security
+
+- Suspended and deleted accounts can no longer be used through Capture or agent tokens.
+- Deleting an account now erases its stored Firefly tokens and other credentials.
+- Outbound requests are checked as the connection is made, closing a DNS rebinding gap in the
+  SSRF guard.
+- A two-factor code or recovery code works once.
+- Sign-up no longer reveals whether an address is registered.
+- CSV exports neutralise spreadsheet formulas.
+- Smaller fixes to rate limits, reset links, verification links, proxy paths and IPv6 blocking.
+
+### Changed
+
+- **Deleting an account is now final for its data in Studio:** connections, Capture sources,
+  agents and history are removed. Your ledger in Firefly III is untouched. Accounts deleted
+  before 1.0.0 keep their old rows, though their tokens no longer work.
+- A two-factor code just used to sign in or enrol must change before it is accepted again.
+
+### Fixed
+
+- The default keys in `docker-compose.yml` were not valid, so the development stack needed a
+  `.env` to work.
+
 ## [0.24.1] - 2026-12-13
 
 No change to the app itself.

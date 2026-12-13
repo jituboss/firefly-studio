@@ -31,6 +31,8 @@ it.
 - **[DEPLOY.md](DEPLOY.md)** — Coolify, Railway and Vercel templates
 - **[BACKUP.md](BACKUP.md)** — backup and restore
 - **[ROLLBACK.md](ROLLBACK.md)** — migrations and rolling back
+- **[KEY_ROTATION.md](KEY_ROTATION.md)** — changing `APP_ENCRYPTION_KEY`
+- **[SECURITY_REVIEW.md](SECURITY_REVIEW.md)** — what the 1.0 review found
 - **[TESTING.md](TESTING.md)** — unit, contract, end-to-end and visual tests
 
 ## Reference

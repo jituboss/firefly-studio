@@ -18,15 +18,15 @@ To build from source instead, follow the [main README](../../README.md#quick-sta
 
 ## Configure
 
-| Variable              | Purpose                                                  |
-| --------------------- | -------------------------------------------------------- |
-| `APP_URL`             | The address people open. Email links are built from it   |
-| `DATABASE_URL`        | Postgres connection                                      |
-| `APP_ENCRYPTION_KEY`  | Encrypts stored tokens. [Keep a copy](../BACKUP.md)      |
-| `AUTH_SECRET`         | Signs sign-in cookies                                    |
-| `REDIS_URL`           | Optional cache; without it each process caches in memory |
-| `MAIL_TRANSPORT`      | `console` (links go to the log), `smtp` or `resend`      |
-| `MANAGED_FIREFLY_URL` | Offers to create a Firefly III account for each person   |
+| Variable              | Purpose                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `APP_URL`             | The address people open. Email links are built from it                            |
+| `DATABASE_URL`        | Postgres connection                                                               |
+| `APP_ENCRYPTION_KEY`  | Encrypts stored tokens. [Keep a copy](../BACKUP.md), [rotate](../KEY_ROTATION.md) |
+| `AUTH_SECRET`         | Signs the 2FA step                                                                |
+| `REDIS_URL`           | Optional cache; without it each process caches in memory                          |
+| `MAIL_TRANSPORT`      | `console` (links go to the log), `smtp` or `resend`                               |
+| `MANAGED_FIREFLY_URL` | Offers to create a Firefly III account for each person                            |
 
 The [main README](../../README.md#configuration) lists the rest.
 
@@ -66,6 +66,11 @@ type who received it. **Add split** divides one payment into several lines.
 The dashboard sums up the period. **Customize** rearranges it.
 
 ![Dashboard](images/dashboard.png)
+
+## Upgrading to 1.0
+
+No database migration and no new required setting: back up, change the image tag,
+restart. The [changelog](../../CHANGELOG.md) lists what behaves differently.
 
 ## Troubleshooting
 

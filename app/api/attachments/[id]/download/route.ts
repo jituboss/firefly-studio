@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { guardedFetch } from '@/server/firefly/guarded-fetch';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { resolveAndCheck, UrlGuardError } from '@/server/firefly/url-guard';
@@ -35,7 +36,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     throw error;
   }
 
-  const upstream = await fetch(`${connection.baseUrl}/api/v1/attachments/${id}/download`, {
+  const upstream = await guardedFetch(`${connection.baseUrl}/api/v1/attachments/${id}/download`, {
     headers: { authorization: `Bearer ${connection.token}` },
     redirect: 'manual',
   });

@@ -34,23 +34,16 @@ findings that need an already-compromised host or database, missing hardening
 headers with no demonstrated impact, and reports produced solely by a scanner
 without a working exploit.
 
-## Known gaps, stated plainly
+## Supported versions
 
-The M8 hardening milestone has not run yet. The following are known and
-tracked, so they are not new findings — though a report demonstrating that one
-of them is exploitable in a way this note does not describe certainly is:
+Fixes go into the newest 1.x release. Upgrade to it before reporting.
 
-- **Redirect following is untested** (part of `E23-01`). The SSRF guard resolves
-  a host once and validates the address, and the Firefly client does not follow
-  redirects — but no test asserts that second half, so it is an assumption
-  rather than a guarantee.
-- **No key rotation** for `APP_ENCRYPTION_KEY` (`E23-05`). Rotating it today
-  means every user re-authorises their connection.
-- **No independent security review.** Nothing here has been audited by anyone
-  outside the project.
+## Known gaps
 
-Treat this as beta software: run it on a private network or behind an
-authenticating proxy. It is not yet hardened for a hostile origin.
+The 1.0.0 [security review](SECURITY_REVIEW.md) lists them under "Accepted gaps".
+They are not new findings, though a report showing one is exploitable in a way
+not described there is. Nothing here has been audited by anyone outside the
+project.
 
 ## What the app already does
 
@@ -69,8 +62,12 @@ authenticating proxy. It is not yet hardened for a hostile origin.
 - Every push is scanned for committed secrets (gitleaks) and audited for
   vulnerable dependencies at `moderate` and above; the single advisory we
   accept is listed in `pnpm-workspace.yaml` with the reasoning.
-- Outbound Firefly URLs are checked against the SSRF guard before any request,
-  with private-network access off by default.
+- Outbound Firefly and model-server URLs are checked against the SSRF guard
+  before the request and again as the connection is made, with private-network
+  access off by default. Redirects are not followed.
+- `APP_ENCRYPTION_KEY` can be [rotated](KEY_ROTATION.md) without re-connecting.
+- Suspending or deleting an account stops its Capture and agent tokens, and
+  deletion erases its stored credentials.
 - Logs redact anything token-shaped; Sentry is opt-in and receives an internal
   user id, never an email address.
 

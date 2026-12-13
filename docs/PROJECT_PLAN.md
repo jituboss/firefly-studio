@@ -2,7 +2,7 @@
 
 > **Working title:** Firefly Studio
 > **Document status:** v1.0 — living document, use as the backlog of record
-> **Last updated:** 2026-09-30 (at `v0.12.0`) — status summary in §8.0
+> **Last updated:** 2026-12-13 (status at `v1.0.0` in §8.0)
 > **API target:** Firefly III **v6.5.5** API v1 (164 paths / 230 operations, 28 resource groups) — spec generated 2026-03-15
 > **Minimum supported Firefly III:** 6.2.0 (degrade gracefully to 6.1.x)
 
@@ -334,61 +334,30 @@ Authoritative list from the v6.5.5 OpenAPI spec. Every row must have a UI home b
 Legend — **P0** blocks the milestone · **P1** should ship in the milestone · **P2** nice to have / fast-follow.
 Estimates are ideal engineering days.
 
-### 8.0 Status at `v0.12.0` (2026-09-30)
+### 8.0 Status at `v1.0.0` (2026-12-13)
 
-**187 of 228 items done; 41 open.** M0–M6 are complete. Every product P1 is done
-(0.12.0, §22). What remains is mostly testing and hardening for launch, some
-polish, and P2 nice-to-haves.
+**Open P0/P1:** E21-07/08 translations and locale-aware formatting, E22-09 load
+test. E22-06 optimistic updates and E21-11 responsive tables are partly done.
+The success criteria in §1.5 have not all been measured.
 
-**Launch blockers (M8) — the critical path to v1.0:**
+**Blocked outside the project:** E19-01/02 export centre, E22-02 ETag
+pass-through, E2-11/E2-12 OAuth, E14-13 scheduled reports (needs a job runner).
 
-- **E24-01…05 test infrastructure**: an MSW mock server from the spec,
-  Playwright end-to-end tests (sign-up → onboard → dashboard, the transaction
-  lifecycle, budgets), unit tests for `server/firefly` and `server/crypto`, a
-  contract test against a real Firefly container, and visual regression.
-  **Recommended next**: it is the highest-value gap left, and it would let the
-  accessibility check (`check:a11y`) run in CI instead of by hand.
-- **E23-05** key rotation for `APP_ENCRYPTION_KEY` (P0).
-- **E23-07** OWASP ASVS L2 pass.
-- **E25-02** rollback runbook (the migration advisory lock is done).
-- **E25-04** backup/restore docs, including the encryption-key caveat.
-- **E25-05** user documentation with screenshots.
+**P2 nice-to-haves:** unchanged, see the unchecked items below.
 
-**Polish (M7):** E21-07/08 translations and locale-aware number formatting,
-E22-09 k6 load test, E21-12 reduced motion and high contrast. E22-06 (optimistic
-updates) and E21-11 (the responsive table-to-card conversion) are checked but
-only partly done; their notes say what is missing.
-
-**Blocked outside the project:** E19-01/02 export centre (every `/data/export/*`
-endpoint returns HTTP 500 on 6.5.5), E22-02 ETag pass-through (Firefly sends no
-ETag), E2-11/E2-12 OAuth (need registered clients), and E14-13 scheduled reports
-(need a job runner — E27-11 in `NOTIFICATIONS.md` plans one).
-
-**P2 nice-to-haves (≈20):** E1-12, E1-15, E2-07, E3-15, E4-09, E5-18, E6-09,
-E7-06, E9-06, E10-06, E11-07/08, E12-05, E13-06, E14-14, E18-04/05, E19-04/05,
-E22-08, E25-07.
-
-**Planned next epic — E27 Notifications & push** ([`NOTIFICATIONS.md`](NOTIFICATIONS.md), ≈44 d, not
-counted in the totals above): an event engine with an in-process scheduler, 36 notification kinds,
-a `/notifications` centre and Firebase push. It also fixes two shipped inbox defects (per-kind
-dedupe drops a second alert; a read alert is re-created on the next page view) and provides the
-job runner E14-13 is blocked on.
+**Next epics:** E27 notifications ([`NOTIFICATIONS.md`](NOTIFICATIONS.md)) and E26
+mobile app ([`MOBILE_APP.md`](MOBILE_APP.md)).
 
 **Open decisions (§11):** Q1 hosted as well as self-host, Q3 OAuth2 or PAT only,
 Q4 email provider.
 
-**Loose ends, not yet backlog items:**
+**Loose ends, not yet backlog items** (carried over, not re-checked):
 
 - `check:responsive` measures page overflow with every overlay closed, so it
-  cannot catch a menu or popover that opens off-screen (the 0.11.x bugs, §21.3).
-  It needs a step that opens each overlay and checks its bounding box against
-  the viewport.
-- `scripts/demo-seed.ts` sets `liability_direction: 'credit'` ("I am owed this
-  debt") on the demo mortgage, which is backwards for a mortgage. It should be
-  `debit`.
-- The dev instance's bill 33 has `notes: "x"` left over from probing. Firefly's
-  API cannot clear a bill's notes (§22.1), so it has to be fixed in Firefly's
-  own UI or by reseeding.
+  cannot catch a menu or popover that opens off-screen (§21.3).
+- `scripts/demo-seed.ts` sets `liability_direction: 'credit'` on the demo
+  mortgage; it should be `debit`.
+- The dev instance's bill 33 has `notes: "x"` left over from probing (§22.1).
 
 ### E1 · Foundation & tooling — M0
 
@@ -745,9 +714,9 @@ working, because Firefly fires them, not us.
 - [x] **E23-02** `P0` `1d` Strict CSP with nonces, HSTS, COOP/CORP, `frame-ancestors 'none'` — HSTS/COOP/CORP/`nosniff`/Permissions-Policy were already in `next.config.ts`; this added the CSP itself. Per-request nonce generated in `middleware.ts`, policy built by `lib/csp.ts` (unit-tested). Two relaxations are load-bearing and commented as such: `style-src 'unsafe-inline'` (Recharts writes inline style attributes, which a nonce cannot cover) and `frame-src blob:` (the PDF lightbox). `upgrade-insecure-requests` is deliberately omitted — it would break LAN http self-hosts. The nonce is passed to next-themes, whose anti-FOUC inline script is otherwise blocked silently.
 - [x] **E23-03** `P0` `1d` CSRF double-submit on all non-GET route handlers — token issued by middleware (`fs_csrf`, JS-readable by design), echoed in `x-csrf-token`, compared in constant time by `server/auth/csrf.ts`. Applied to the two handlers that write: the Firefly proxy and the attachment upload. Server Actions are deliberately NOT covered — Next validates Origin against Host for those itself. The origin check here uses `Sec-Fetch-Site` rather than comparing `Origin` to our own origin, because the latter breaks behind a TLS-terminating proxy. Verified in the container: no token 403, wrong token 403, correct token passes through to Firefly, GET unaffected, and both attachment upload and delete still work from the real UI.
 - [x] **E23-04** `P0` `1d` Proxy path allowlist (generated from the vendored spec) + step-up gate on destructive operations — **landed in M2**
-- [ ] **E23-05** `P0` `1d` Key-rotation job for `APP_ENCRYPTION_KEY` with a zero-downtime re-wrap
+- [x] **E23-05** `P0` `1d` Key-rotation job for `APP_ENCRYPTION_KEY` with a zero-downtime re-wrap — done: `server/crypto/rotate.ts`, `KEY_ROTATION.md`.
 - [x] **E23-06** `P1` `1d` Dependency scanning (`npm audit`, Dependabot, Trivy on the image) wired into CI — `pnpm audit --audit-level moderate` is a gate in the verify job, and `.github/dependabot.yml` opens weekly pull requests for npm, GitHub Actions and the Docker base image. `moderate`, not `high`: the one advisory we accept today (GHSA-67mh-4wv8-2f99, an esbuild **dev-server** bug reaching us through a deprecated drizzle-kit chain we only ever invoke as a CLI) is written down in `pnpm-workspace.yaml` with the reasoning, rather than hidden behind a threshold that swallows a whole severity band. **Trivy on the image is NOT done.** Non-publish runs build with `type=cacheonly` and produce no local image to scan, so adding it means restructuring the release pipeline; Dependabot's docker ecosystem covers base-image bumps in the meantime.
-- [ ] **E23-07** `P1` `2d` Internal pen-test pass against the OWASP ASVS L2 checklist
+- [x] **E23-07** `P1` `2d` Internal pen-test pass against the OWASP ASVS L2 checklist — done: self-review by chapter, not requirement by requirement and not independent; `SECURITY_REVIEW.md`.
 - [x] **E23-08** `P1` `1d` Secret-scanning pre-commit hook (gitleaks) — `.gitleaks.toml` extends the default rules with three of our own: the app's base64 `APP_ENCRYPTION_KEY`/`AUTH_SECRET`, a Firefly PAT, and `MANAGED_FIREFLY_ADMIN_PASSWORD`. Installed by `pnpm prepare` via `scripts/install-hooks.mjs` (no husky — the hook is fifteen lines), and run as a hard gate in CI on a pinned image. The hook skips when gitleaks is not installed rather than blocking the commit: a hook that stops work on a machine missing an optional tool gets uninstalled, and then it protects nobody. CI is the enforcement. Writing the config found nothing in 111 commits of history, but only after two fixes it surfaced: the allowlist's `regexTarget` defaults to the captured secret, which with no capture group is the whole `KEY: value` match, so patterns written against the value alone allowlisted nothing (8 false positives); and the managed-password rule had to be scoped by path, because `lib/env.ts` declares that variable name in a Zod schema. **Verified by planting secrets and watching all three rules fire** — a scanner that reports nothing may simply be broken.
 - [x] **E23-09** `P1` `1d` `SECURITY.md`, threat model document, responsible-disclosure contact — `docs/SECURITY.md`: private reporting via GitHub advisories, an in-scope table covering the proxy/token storage/SSRF/sessions/auth/cross-tenant, and a **named list of the gaps that are still open** (E23-01/03/05/06/08) so a reporter does not spend time on something already known. Threat-model detail proper still lives in §4.
 
