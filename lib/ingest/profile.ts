@@ -21,6 +21,10 @@ const policySchema = z
     sourceTag: z.string().trim().max(40).nullable(),
     applyRules: z.boolean(),
     bridgeAccount: z.string().trim().max(120).nullable(),
+    cardInterest: z.boolean(),
+    cardInterestPayee: z.string().trim().max(80),
+    cardInterestCategory: z.string().trim().max(120).nullable(),
+    cardInterestBudget: z.string().trim().max(120).nullable(),
   })
   .partial();
 

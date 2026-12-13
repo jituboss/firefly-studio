@@ -89,6 +89,18 @@ Rules, import it on another instance, or pick it in the _Add a source_ wizard ("
 which prefills packs, tag and fallback names. **Presets** are shipped profiles (a starter category
 set, one per concept) applied from Rules.
 
+## Card statements
+
+A statement notice is not a transaction and is skipped. Switch on **Book card interest from
+statements** on a source and Studio compares the total due with what Firefly has on the card on the
+day the message arrived. If more is due, the difference is booked from the card to the interest
+payee, tagged `card-interest` and `needs-review`, once per card per statement month. Nothing is
+booked when Firefly already has as much or more.
+
+The card is found by its number (`**5524`) through your card rules. It must be a liability you owe,
+in the statement's currency. A purchase Firefly never received looks the same as interest, so check
+the flagged entry.
+
 ## Learning from your review
 
 Correct a booking tagged `needs-review` (on its page, in the review list, or with a bulk edit) and

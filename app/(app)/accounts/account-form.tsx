@@ -170,10 +170,11 @@ export function AccountForm({ account }: { account?: Account }) {
                 <Select
                   id="liability_direction"
                   name="liability_direction"
-                  defaultValue={a?.liability_direction ?? 'credit'}
+                  defaultValue={a?.liability_direction ?? 'debit'}
                 >
-                  <option value="credit">I owe it</option>
-                  <option value="debit">I am owed</option>
+                  {/* Firefly's words: "debit" is a debt of yours, "credit" one owed to you. */}
+                  <option value="debit">I owe it</option>
+                  <option value="credit">I am owed</option>
                 </Select>
               </div>
               <div className="space-y-1.5">

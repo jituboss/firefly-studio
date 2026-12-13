@@ -142,6 +142,54 @@ export function SourceSettings({
             </span>
           </label>
         </div>
+        <fieldset className="space-y-4 rounded-xl border p-4">
+          <legend className="px-1 text-sm font-medium">Card statements</legend>
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="cardInterest"
+              defaultChecked={policy.cardInterest}
+              className="mt-0.5"
+            />
+            <span>
+              Book card interest from statements
+              <span className="text-muted-foreground block text-xs">
+                When a statement says more is due than Firefly has on the card, the difference is
+                booked and flagged for review. A purchase Firefly never got looks the same, so check
+                it. Cards are matched by their number under Rules.
+              </span>
+            </span>
+          </label>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="cardInterestPayee">Interest payee</Label>
+              <Input
+                id="cardInterestPayee"
+                name="cardInterestPayee"
+                defaultValue={policy.cardInterestPayee}
+                maxLength={80}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cardInterestCategory">Interest category</Label>
+              <Input
+                id="cardInterestCategory"
+                name="cardInterestCategory"
+                defaultValue={policy.cardInterestCategory ?? ''}
+                maxLength={120}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cardInterestBudget">Interest budget</Label>
+              <Input
+                id="cardInterestBudget"
+                name="cardInterestBudget"
+                defaultValue={policy.cardInterestBudget ?? ''}
+                maxLength={120}
+              />
+            </div>
+          </div>
+        </fieldset>
         <PackPicker packs={packs} selected={chosenPacks} onChange={setChosenPacks} />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={saving}>

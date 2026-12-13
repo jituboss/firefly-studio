@@ -1,4 +1,7 @@
 import 'server-only';
+import { TZDate } from '@date-fns/tz';
+import { toIso } from '@/lib/ingest/dates';
+import { planCardInterest } from './card-interest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { ingestMessages, ingestSources, users, fireflyConnections } from '@/server/db/schema';
@@ -179,6 +182,46 @@ export async function processMessage(
           : undefined,
     });
     let { trace } = outcome;
+    // A card statement is not a transaction, but it can show what the bank added since.
+    let statementKey: string | null = null;
+    let interest: Candidate | null = null;
+    if (outcome.kind === 'skip' && outcome.statement) {
+      if (!directory) {
+        return retryLater(messageId, message.attempts, 'Firefly could not be reached.', trace);
+      }
+      const arrived = new TZDate(message.receivedAt, owner?.timezone ?? 'UTC');
+      const plan = await planCardInterest({
+        userId: source.userId,
+        statement: outcome.statement,
+        text,
+        date: toIso({
+          y: arrived.getFullYear(),
+          m: arrived.getMonth() + 1,
+          d: arrived.getDate(),
+        }),
+        mappings,
+        directory,
+        policy,
+        ledger,
+      });
+      trace = [...trace, ...plan.trace];
+      if (plan.kind === 'nothing') {
+        return finish(
+          'skipped',
+          { skipCode: outcome.code, reason: plan.reason, trace },
+          { message: plan.reason, trace },
+        );
+      }
+      if (plan.kind === 'ask') {
+        return finish(
+          'needs_input',
+          { reason: plan.reason, candidate: plan.partial as Record<string, unknown>, trace },
+          { message: plan.reason, trace },
+        );
+      }
+      interest = plan.candidate;
+      statementKey = plan.key;
+    }
     const parser =
       outcome.kind === 'candidate' || outcome.kind === 'needs_input' ? outcome.parser : null;
     const parserPatch = { parser: usedModel ? 'model' : parser };
@@ -195,43 +238,50 @@ export async function processMessage(
       ];
     }
 
-    switch (outcome.kind) {
-      case 'skip':
-        return finish(
-          'skipped',
-          { skipCode: outcome.code, reason: outcome.reason, trace, ...parserPatch },
-          { message: `Ignored: ${outcome.reason}`, trace },
-        );
+    // With interest to book, the statement's "skip" does not apply.
+    if (!interest) {
+      switch (outcome.kind) {
+        case 'skip':
+          return finish(
+            'skipped',
+            { skipCode: outcome.code, reason: outcome.reason, trace, ...parserPatch },
+            { message: `Ignored: ${outcome.reason}`, trace },
+          );
 
-      case 'needs_input':
-        return finish(
-          'needs_input',
-          {
-            reason: outcome.reason,
-            candidate: outcome.partial as Record<string, unknown>,
-            trace,
-            ...parserPatch,
-          },
-          { message: outcome.reason, trace },
-        );
+        case 'needs_input':
+          return finish(
+            'needs_input',
+            {
+              reason: outcome.reason,
+              candidate: outcome.partial as Record<string, unknown>,
+              trace,
+              ...parserPatch,
+            },
+            { message: outcome.reason, trace },
+          );
 
-      case 'failed':
-        return retryLater(messageId, message.attempts, outcome.reason, trace, parserPatch);
+        case 'failed':
+          return retryLater(messageId, message.attempts, outcome.reason, trace, parserPatch);
 
-      case 'candidate':
-        break;
+        case 'candidate':
+          break;
+      }
     }
 
-    const candidate: Candidate = { ...outcome.candidate, ...(opts.override ?? {}) };
-    const withFingerprint = { ...candidate, fingerprint: fingerprint(candidate) } as Record<
-      string,
-      unknown
-    >;
+    const read = interest ?? (outcome.kind === 'candidate' ? outcome.candidate : null);
+    if (!read) throw new Error('Nothing to book.');
+    const pair = outcome.kind === 'candidate' ? outcome.pair : undefined;
+    const candidate: Candidate = { ...read, ...(opts.override ?? {}) };
+    const withFingerprint = {
+      ...candidate,
+      fingerprint: fingerprint(candidate),
+      ...(statementKey ? { statementKey } : {}),
+    } as Record<string, unknown>;
 
     // ── duplicates: the provider's own id, an identical booking a moment ago, the same entry in the ledger
-    const externalId = candidate.externalRef
-      ? `trx:${candidate.externalRef}`
-      : `capture:${messageId}`;
+    const externalId =
+      statementKey ??
+      (candidate.externalRef ? `trx:${candidate.externalRef}` : `capture:${messageId}`);
     const duplicate = async (why: string): Promise<ProcessResult> =>
       finish(
         'duplicate',
@@ -287,20 +337,20 @@ export async function processMessage(
     }
 
     // ── half of a pair: wait for the other half, or book both together
-    const half = outcome.pair ? findPair(packs, outcome.pair.id) : null;
+    const half = pair ? findPair(packs, pair.id) : null;
     const captureNote = [
       `Captured by Firefly Studio (${source.kind})`,
       candidate.externalRef && `ref ${candidate.externalRef}`,
     ]
       .filter(Boolean)
       .join(' · ');
-    if (outcome.pair && half && !opts.noPair) {
+    if (pair && half && !opts.noPair) {
       const decision = await decidePair({
         messageId,
         userId: source.userId,
         sourceId: source.id,
         candidate,
-        tag: outcome.pair,
+        tag: pair,
         pair: half,
         ledger,
         policy,
@@ -313,7 +363,7 @@ export async function processMessage(
             'held',
             {
               reason: decision.message,
-              candidate: { ...withFingerprint, pair: outcome.pair },
+              candidate: { ...withFingerprint, pair },
               trace: [...trace, ...decision.trace],
               nextAttemptAt: decision.until,
               error: null,
@@ -344,7 +394,7 @@ export async function processMessage(
         case 'solo':
           trace = [...trace, ...decision.trace];
       }
-    } else if (outcome.pair && half) {
+    } else if (pair && half) {
       trace = [
         ...trace,
         {

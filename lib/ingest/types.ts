@@ -7,6 +7,7 @@
  * testable against real SMS, and what lets the playground run it without booking anything.
  */
 
+import type { Statement } from './statement';
 export type TxType = 'withdrawal' | 'deposit' | 'transfer';
 
 /** One transaction the pipeline wants to book. Money is a string, as everywhere else. */
@@ -107,6 +108,11 @@ export interface Policy {
    * exchanged money). Empty: a cross-currency payment is booked as one transfer with a foreign amount.
    */
   bridgeAccount: string | null;
+  /** Book what a card statement says is due beyond what Firefly has, as interest. */
+  cardInterest: boolean;
+  cardInterestPayee: string;
+  cardInterestCategory: string | null;
+  cardInterestBudget: string | null;
 }
 
 export const DEFAULT_POLICY: Policy = {
@@ -118,6 +124,10 @@ export const DEFAULT_POLICY: Policy = {
   sourceTag: 'sms',
   applyRules: true,
   bridgeAccount: null,
+  cardInterest: false,
+  cardInterestPayee: 'Card Interests',
+  cardInterestCategory: 'Fees',
+  cardInterestBudget: null,
 };
 
 /** Names of what already exists in the user's Firefly, so nothing is invented from message text. */
@@ -154,7 +164,14 @@ export interface PairTag {
 
 export type PipelineOutcome =
   /** Not a transaction; `skipReason` says why. */
-  | { kind: 'skip'; reason: string; code: string; trace: TraceStep[] }
+  | {
+      kind: 'skip';
+      reason: string;
+      code: string;
+      trace: TraceStep[];
+      /** A card statement, when the source books interest from them. */
+      statement?: Statement;
+    }
   /** Ready to book (after duplicate checks, which need Firefly). */
   | {
       kind: 'candidate';

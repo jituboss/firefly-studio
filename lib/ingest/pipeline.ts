@@ -9,6 +9,7 @@
  * an unknown payee goes to the fallback account and is flagged `needs-review`.
  */
 
+import { readStatement } from './statement';
 import { classifyPair, findPair, readWithTemplates } from './packs';
 import type { Pack } from './packs/types';
 import { resolveCategory } from './categories';
@@ -316,7 +317,15 @@ export async function runPipeline(text: string, ctx: PipelineContext): Promise<P
   const skip = ctx.preRead ? null : classify(body, mappings.ignore, ctx.packs);
   if (skip) {
     step(trace, 'filter', 'skip', skip.reason);
-    return { kind: 'skip', reason: skip.reason, code: skip.code, trace };
+    const statement =
+      skip.code === 'bill_notice' && policy.cardInterest ? readStatement(body) : null;
+    return {
+      kind: 'skip',
+      reason: skip.reason,
+      code: skip.code,
+      trace,
+      ...(statement ? { statement } : {}),
+    };
   }
   step(
     trace,

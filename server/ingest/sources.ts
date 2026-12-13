@@ -55,6 +55,10 @@ export function policyOf(settings: Record<string, unknown> | null | undefined): 
     sourceTag: optional('sourceTag', DEFAULT_POLICY.sourceTag),
     applyRules: typeof s.applyRules === 'boolean' ? s.applyRules : DEFAULT_POLICY.applyRules,
     bridgeAccount: optional('bridgeAccount', DEFAULT_POLICY.bridgeAccount),
+    cardInterest: s.cardInterest === true,
+    cardInterestPayee: str('cardInterestPayee', DEFAULT_POLICY.cardInterestPayee),
+    cardInterestCategory: optional('cardInterestCategory', DEFAULT_POLICY.cardInterestCategory),
+    cardInterestBudget: optional('cardInterestBudget', DEFAULT_POLICY.cardInterestBudget),
   };
 }
 

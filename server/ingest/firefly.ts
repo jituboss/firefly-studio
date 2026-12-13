@@ -335,6 +335,42 @@ export class Ledger {
   }
 
   /** The id of a liability account by name, for booking to it without creating a payee. */
+  /** One of the user's own accounts with its balance at the end of a day. Never cached. */
+  async accountOn(
+    name: string,
+    date: string,
+  ): Promise<{ balance: string; currency: string | null; owedToUs: boolean } | null> {
+    const wanted = name.trim().toLowerCase();
+    for (const type of ['liabilities', 'asset']) {
+      for (let page = 1; page <= 10; page += 1) {
+        const result = await this.call<AccountPage>(
+          `/v1/accounts?type=${type}&limit=200&page=${page}`,
+        );
+        const hit = result.data.find((r) => r.attributes.name.trim().toLowerCase() === wanted);
+        if (hit?.id) {
+          const { data } = await this.call<{
+            data: {
+              attributes: {
+                current_balance?: string;
+                currency_code?: string;
+                liability_direction?: string | null;
+              };
+            };
+          }>(`/v1/accounts/${hit.id}?date=${date}`);
+          if (data.attributes.current_balance === undefined) return null;
+          return {
+            balance: data.attributes.current_balance,
+            currency: data.attributes.currency_code?.toUpperCase() ?? null,
+            // Firefly: "debit" is a debt of ours, "credit" one owed to us.
+            owedToUs: data.attributes.liability_direction === 'credit',
+          };
+        }
+        if (page >= (result.meta?.pagination?.total_pages ?? 1)) break;
+      }
+    }
+    return null;
+  }
+
   liabilityIdByName(name: string): Promise<string | null> {
     return this.liabilityId(name);
   }

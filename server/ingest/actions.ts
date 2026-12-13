@@ -215,6 +215,10 @@ export async function updateSourceAction(
     unknownPayee: text(formData, 'unknownPayee') === 'create' ? 'create' : 'review',
     bridgeAccount: text(formData, 'bridgeAccount') || null,
     applyRules: formData.get('applyRules') === 'on',
+    cardInterest: formData.get('cardInterest') === 'on',
+    cardInterestPayee: text(formData, 'cardInterestPayee') || undefined,
+    cardInterestCategory: text(formData, 'cardInterestCategory') || null,
+    cardInterestBudget: text(formData, 'cardInterestBudget') || null,
     packs: packsFrom(formData) ?? packsOf(source.settings),
   };
   await updateSource(session.user.id, id, {
@@ -400,6 +404,10 @@ export async function exportProfileAction(): Promise<string> {
               defaultAccount: policy.defaultAccount,
               bridgeAccount: policy.bridgeAccount,
               applyRules: policy.applyRules,
+              cardInterest: policy.cardInterest,
+              cardInterestPayee: policy.cardInterestPayee,
+              cardInterestCategory: policy.cardInterestCategory,
+              cardInterestBudget: policy.cardInterestBudget,
             },
           }
         : {}),

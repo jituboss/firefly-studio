@@ -8,6 +8,19 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [0.24.0] - 2026-12-13
+
+### Added
+
+- **Card interest from statements** (off by default, per Capture source). When a statement says
+  more is due than Firefly has on the card, the difference is booked and flagged for review.
+
+### Fixed
+
+- The account form had a liability's direction backwards: "I owe it" told Firefly the money was
+  owed to you. Liabilities created or saved with the old form keep what was stored; check their
+  direction.
+
 ## [0.23.0] - 2026-12-13
 
 ### Added
@@ -29,8 +42,6 @@ Each released version is published to Docker Hub as
 
 - Saving an edit no longer sometimes stays on "Saving…" after the change was made.
 - Bulk category and budget changes now reach split transactions.
-
-## [Unreleased]
 
 ## [0.21.2] - 2026-12-09
 
