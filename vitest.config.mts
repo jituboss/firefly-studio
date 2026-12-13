@@ -41,6 +41,8 @@ export default defineConfig({
         'server/firefly/url-guard.ts',
         'server/auth/csrf.ts',
         'server/firefly/request-validation.ts',
+        'server/firefly/client.ts',
+        'server/crypto/index.ts',
       ],
       exclude: [
         '**/*.d.ts',

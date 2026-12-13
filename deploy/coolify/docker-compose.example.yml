@@ -1,0 +1,44 @@
+# Firefly Studio on Coolify: New resource → Docker Compose, paste this file.
+# Coolify generates the SERVICE_* values. Set APP_ENCRYPTION_KEY yourself
+# (openssl rand -base64 32) and keep a copy: see docs/BACKUP.md.
+services:
+  app:
+    image: jituboss/firefly-studio:latest
+    restart: unless-stopped
+    environment:
+      - SERVICE_FQDN_APP_3000
+      - APP_URL=${SERVICE_FQDN_APP}
+      - DATABASE_URL=postgresql://firefly_studio:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/firefly_studio
+      - REDIS_URL=redis://redis:6379
+      - APP_ENCRYPTION_KEY=${APP_ENCRYPTION_KEY:?}
+      - AUTH_SECRET=${SERVICE_BASE64_64_AUTH}
+      - MAIL_TRANSPORT=${MAIL_TRANSPORT:-console}
+      - MAIL_FROM=${MAIL_FROM:-Firefly Studio <no-reply@localhost>}
+      - SMTP_URL=${SMTP_URL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=firefly_studio
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - POSTGRES_DB=firefly_studio
+    volumes:
+      - studio-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U firefly_studio']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  studio-postgres:

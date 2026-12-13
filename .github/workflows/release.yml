@@ -189,6 +189,67 @@ jobs:
           path: coverage/
           retention-days: 7
 
+  # E24-03/04/05 — the whole stack with a real Firefly III: end-to-end journeys,
+  # the API contract and the visual snapshots. See docs/TESTING.md.
+  # `publish` does not list it in `needs`, so it reports without blocking a
+  # release. Add it there once it has proved steady.
+  integration:
+    name: End-to-end, contract, visual
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: meta
+    env:
+      MANAGED_FIREFLY_URL: http://firefly:8080
+      DEMO_EMAIL: demo@example.com
+      DEMO_PASSWORD: demo-password-for-ci-only
+      # The compose file's dev defaults, not the throwaway keys above.
+      APP_ENCRYPTION_KEY: ''
+      AUTH_SECRET: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Start the stack
+        run: docker compose --profile app --profile firefly up -d --build --wait
+
+      - name: Prepare Firefly III
+        run: ./scripts/ci-firefly-setup.sh --profile app --profile firefly
+
+      - name: Contract test
+        run: |
+          FIREFLY_CONTRACT_TOKEN=$(node scripts/ci-firefly-token.mjs)
+          export FIREFLY_CONTRACT_TOKEN FIREFLY_CONTRACT_URL=http://127.0.0.1:8080
+          pnpm test:contract
+
+      - name: End-to-end tests
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
+
+      # In the Playwright image, because the baselines were drawn there.
+      - name: Visual regression
+        run: |
+          VERSION=$(node -p "require('@playwright/test/package.json').version")
+          docker run --rm --network host -v "$PWD:/work" -w /work \
+            "mcr.microsoft.com/playwright:v${VERSION}-noble" \
+            node node_modules/@playwright/test/cli.js test --project=visual
+
+      - name: App log
+        if: failure()
+        run: docker compose --profile app logs app --tail 200
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright
+          path: test-results/
+          retention-days: 7
+
   # Each architecture builds on a runner of its own architecture, in parallel
   # with `verify`. Emulating arm64 through QEMU on an amd64 runner — which is
   # what a single `platforms: linux/amd64,linux/arm64` build does — took over

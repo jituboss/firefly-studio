@@ -25,6 +25,14 @@ They record what was checked against a live Firefly instance, what the instance
 did that the spec did not predict, and the bugs that only surfaced by running
 it.
 
+## Running it
+
+- **[user/](user/README.md)** — install, configure, first sign-in, troubleshooting
+- **[DEPLOY.md](DEPLOY.md)** — Coolify, Railway and Vercel templates
+- **[BACKUP.md](BACKUP.md)** — backup and restore
+- **[ROLLBACK.md](ROLLBACK.md)** — migrations and rolling back
+- **[TESTING.md](TESTING.md)** — unit, contract, end-to-end and visual tests
+
 ## Reference
 
 - **[adr/](adr/)** — architecture decision records. Four so far, and two of

@@ -8,6 +8,18 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [0.24.1] - 2026-12-13
+
+No change to the app itself.
+
+### Added
+
+- **Documentation:** a user guide, backup and restore, and a rollback runbook.
+- **Deployment templates** for Coolify, Railway and Vercel. They have not yet been run on those
+  platforms.
+- **Tests:** a mock Firefly III built from the API spec, end-to-end journeys, a contract test
+  against a real Firefly III and visual snapshots, run by a new CI job that does not block releases.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added

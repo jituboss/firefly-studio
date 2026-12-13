@@ -4,3 +4,5 @@ pnpm-lock.yaml
 drizzle/
 spec/generated/
 coverage/
+test-results/
+playwright-report/
