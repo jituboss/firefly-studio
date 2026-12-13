@@ -571,7 +571,8 @@ export async function mapAccountAction(
   const tail = refTail(ref) || ref;
   if (!account || !tail) return fail('Pick the account and confirm the reference.');
   const added = await addMapping(session.user.id, 'account_ref', tail, { account });
-  if (!added.ok) return fail(added.error);
+  // Already remembered is fine here: the point is to read the message again.
+  if (!added.ok && !added.duplicate) return fail(added.error);
   const result = await processMessage(messageId, { force: true });
   revalidatePath('/capture');
   revalidatePath('/capture/rules');

@@ -78,6 +78,13 @@
       "when": 1796817861723,
       "tag": "0010_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797150350238,
+      "tag": "0011_transaction_history",
+      "breakpoints": true
     }
   ]
 }

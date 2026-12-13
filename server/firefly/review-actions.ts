@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { fireflyWrite, FireflyRequestError } from './api';
 import { getTransaction, searchTransactions } from './queries';
+import { requireSession } from '@/server/auth/session';
+import { learnFromCorrection, tracked } from '@/server/transaction-history';
 import { withoutReviewTag } from '@/lib/hygiene';
 import type { Transaction } from './types';
 
@@ -20,6 +22,7 @@ import type { Transaction } from './types';
 export interface ReviewState {
   error?: string;
   ok?: boolean;
+  notice?: string;
 }
 
 type Patch = { destination_name?: string; category_name?: string; tags?: string[] };
@@ -71,14 +74,21 @@ export async function bulkSetPayeeAction(
   if (!payee) return { error: 'Pick or type a payee.' };
   if (ids.length === 0) return { error: 'Select at least one transaction.' };
 
+  const session = await requireSession();
+  let learned = 0;
   try {
     for (const id of ids) {
       const { data } = await getTransaction(id);
-      await patchGroup(
-        data,
-        (split) => split.type === 'withdrawal',
-        (split) => ({ destination_name: payee, tags: withoutReviewTag(split.tags) }),
+      const { before, after } = await tracked(
+        { userId: session.user.id, groupId: id, action: 'reviewed' },
+        () =>
+          patchGroup(
+            data,
+            (split) => split.type === 'withdrawal',
+            (split) => ({ destination_name: payee, tags: withoutReviewTag(split.tags) }),
+          ),
       );
+      if (await learnFromCorrection(session.user.id, id, before, after)) learned += 1;
     }
   } catch (error) {
     if (error instanceof FireflyRequestError) return { error: error.message };
@@ -86,7 +96,12 @@ export async function bulkSetPayeeAction(
   }
   revalidatePath('/transactions/review');
   revalidatePath('/transactions');
-  return { ok: true };
+  return {
+    ok: true,
+    ...(learned
+      ? { notice: `Studio learned ${learned} payee rule${learned === 1 ? '' : 's'}.` }
+      : {}),
+  };
 }
 
 /** "These look right": drop the `needs-review` tag from the selected groups. */
@@ -96,13 +111,16 @@ export async function markReviewedAction(
 ): Promise<ReviewState> {
   const ids = formData.getAll('ids').map(String).filter(Boolean);
   if (ids.length === 0) return { error: 'Select at least one transaction.' };
+  const session = await requireSession();
   try {
     for (const id of ids) {
       const { data } = await getTransaction(id);
-      await patchGroup(
-        data,
-        () => true,
-        (split) => ({ tags: withoutReviewTag(split.tags) }),
+      await tracked({ userId: session.user.id, groupId: id, action: 'reviewed' }, () =>
+        patchGroup(
+          data,
+          () => true,
+          (split) => ({ tags: withoutReviewTag(split.tags) }),
+        ),
       );
     }
   } catch (error) {

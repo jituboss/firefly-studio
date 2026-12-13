@@ -2,7 +2,7 @@ import 'server-only';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { ingestMappings } from '@/server/db/schema';
-import { compileMappings, validateMapping } from '@/lib/ingest/mappings';
+import { compileMappings, duplicateOf, validateMapping } from '@/lib/ingest/mappings';
 import { buildProfile, type CaptureProfile } from '@/lib/ingest/profile';
 import type { Mapping, MappingKind, Policy } from '@/lib/ingest/types';
 
@@ -33,22 +33,28 @@ export async function addMapping(
   kind: MappingKind,
   pattern: string,
   value: unknown,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string } | { ok: false; error: string; duplicate?: boolean }> {
   const check = validateMapping(kind, pattern, value);
   if (!check.ok) return check;
-  const [{ n } = { n: 0 }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(ingestMappings)
-    .where(eq(ingestMappings.userId, userId));
-  if (n >= MAX_MAPPINGS) {
-    return { ok: false, error: `You have reached the limit of ${MAX_MAPPINGS} rules.` };
-  }
-  const [row] = await db
-    .insert(ingestMappings)
-    .values({ userId, kind, pattern: check.pattern, value: check.value })
-    .returning({ id: ingestMappings.id });
-  return { ok: true, id: row!.id };
+  // Check and insert under one lock, so two saves at once cannot both add the same rule.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`mappings:${userId}`}))`);
+    const rows = await tx.select().from(ingestMappings).where(eq(ingestMappings.userId, userId));
+    if (duplicateOf(rows, kind, check.pattern, check.value)) {
+      return { ok: false as const, error: DUPLICATE, duplicate: true };
+    }
+    if (rows.length >= MAX_MAPPINGS) {
+      return { ok: false as const, error: `You have reached the limit of ${MAX_MAPPINGS} rules.` };
+    }
+    const [row] = await tx
+      .insert(ingestMappings)
+      .values({ userId, kind, pattern: check.pattern, value: check.value })
+      .returning({ id: ingestMappings.id });
+    return { ok: true as const, id: row!.id };
+  });
 }
+
+const DUPLICATE = 'You already have a rule for that. Edit or remove the existing one.';
 
 export async function updateMapping(
   userId: string,
@@ -71,6 +77,10 @@ export async function updateMapping(
       patch.value ?? existing.value,
     );
     if (!check.ok) return check;
+    const rows = await listMappings(userId);
+    if (duplicateOf(rows, existing.kind as MappingKind, check.pattern, check.value, id)) {
+      return { ok: false, error: DUPLICATE };
+    }
     set.pattern = check.pattern;
     set.value = check.value;
   }

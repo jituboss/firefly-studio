@@ -112,6 +112,10 @@ export function TransactionForm({
     {},
   );
 
+  React.useEffect(() => {
+    if (state.redirectTo) window.location.assign(state.redirectTo);
+  }, [state]);
+
   const [type, setType] = React.useState<TxType>(initialType);
   const [splits, setSplits] = React.useState<SplitInput[]>(
     initialSplits && initialSplits.length > 0 ? initialSplits : [{ ...EMPTY }],

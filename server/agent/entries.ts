@@ -20,6 +20,8 @@ export async function rememberEntry(input: {
   groupId: string;
   kind?: 'record' | 'adjust';
   candidate: Candidate;
+  /** The payee name as heard, when it was booked to the fallback account: learning needs it. */
+  heard?: string | null;
 }): Promise<string> {
   const [row] = await db
     .insert(agentEntries)
@@ -29,7 +31,10 @@ export async function rememberEntry(input: {
       callId: input.callId,
       groupId: input.groupId,
       kind: input.kind ?? 'record',
-      summary: summaryOf(input.candidate) as unknown as Record<string, unknown>,
+      summary: {
+        ...summaryOf(input.candidate),
+        ...(input.heard ? { heard: input.heard } : {}),
+      } as Record<string, unknown>,
     })
     .onConflictDoUpdate({
       target: [agentEntries.sourceId, agentEntries.groupId],

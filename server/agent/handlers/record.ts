@@ -11,6 +11,7 @@ import { bindNoteAccount, parseNote } from '@/lib/agent/notes';
 import { toRead, type StructuredEntry } from '@/lib/agent/structured';
 import { describe, summaryOf } from '@/lib/agent/summary';
 import type { ToolInput } from '@/lib/agent/tools';
+import { heardIn } from '@/lib/history/learning';
 import { matchDuplicate, type DuplicateHit, type LedgerRow } from '@/lib/agent/dedupe';
 import type { AgentContext } from '../context';
 import { accountAfter, ownAccountOf } from '../account-after';
@@ -366,6 +367,7 @@ async function book(
     callId: ctx.callId,
     groupId: booked.groupId,
     candidate,
+    heard: heardIn(trace),
   });
   const row = await findEntryByGroup(ctx.sourceId, booked.groupId);
   const flagged = candidate.tags.includes(policy.needsReviewTag);

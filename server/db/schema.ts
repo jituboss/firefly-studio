@@ -801,6 +801,38 @@ export const agentDrafts = pgTable(
   (table) => [uniqueIndex('agent_drafts_token_idx').on(table.tokenHash)],
 );
 
+/**
+ * Studio's own record of a transaction's versions. Firefly stays the system of record; its audit
+ * log has no API, so these are the states Studio has seen, for showing and restoring.
+ */
+export const transactionVersions = pgTable(
+  'transaction_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => fireflyConnections.id, { onDelete: 'cascade' }),
+    groupId: text('group_id').notNull(),
+    /** `original`, `edited`, `reviewed`, `converted`, `reconciled`, `restored`, `outside`. */
+    action: text('action').notNull(),
+    /** `you`, `agent:<name>`, or empty when Studio did not make the change. */
+    actor: text('actor').notNull().default(''),
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('transaction_versions_group_idx').on(
+      table.userId,
+      table.connectionId,
+      table.groupId,
+      table.createdAt,
+    ),
+  ],
+);
+
 /** The user's capture configuration: account mappings, rules, aliases, ignores, budgets. */
 export const ingestMappings = pgTable(
   'ingest_mappings',

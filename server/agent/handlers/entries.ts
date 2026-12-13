@@ -8,6 +8,7 @@ import { daysBetween, fromIso } from '@/lib/ingest/dates';
 import { resolveAccount } from '@/lib/ingest/pipeline';
 import { Decimal } from '@/lib/money';
 import { loadCompiledMappings } from '@/server/ingest/mappings';
+import { tracked } from '@/server/transaction-history';
 import type { AgentContext } from '../context';
 import { accountAfter, ownAccountOf } from '../account-after';
 import { findEntry, updateEntry, type AgentEntryRow } from '../entries';
@@ -192,10 +193,25 @@ export async function revise(ctx: AgentContext, input: ToolInput<'revise'>) {
     );
   }
 
-  await ledger.writeSteps(entry.groupId, plan.steps);
+  await ctx.run(() =>
+    tracked(
+      {
+        userId: ctx.userId,
+        groupId: entry.groupId,
+        action: 'edited',
+        actor: `agent:${ctx.label}`,
+      },
+      () => ledger.writeSteps(entry.groupId, plan.steps),
+    ),
+  );
   const after = await ledger.getGroup(entry.groupId);
   const summary = after?.splits[0] ? summaryFromSplit(after.splits[0]) : undefined;
-  await updateEntry(entry.id, { summary, revised: true });
+  // The name heard at booking outlives a revision; the owner's review may still learn from it.
+  const heard = (entry.summary as { heard?: string }).heard;
+  await updateEntry(entry.id, {
+    summary: summary && heard ? { ...summary, heard } : summary,
+    revised: true,
+  });
   const balance = summary ? await accountAfter(ctx, ownAccountOf(summary)) : null;
   return done({
     status: 'booked',

@@ -89,6 +89,18 @@ Rules, import it on another instance, or pick it in the _Add a source_ wizard ("
 which prefills packs, tag and fallback names. **Presets** are shipped profiles (a starter category
 set, one per concept) applied from Rules.
 
+## Learning from your review
+
+Correct a booking tagged `needs-review` (on its page, in the review list, or with a bulk edit) and
+the tag is removed. If the correction names a real payee, Studio adds an exact payee rule for the
+name the message used, so the next one is booked there without a flag.
+
+It stays silent rather than guess: no rule for split transactions or transfers, for generic names
+(`POS`, `Payment`), when the payee is still the catch-all, or when any rule of yours already matches
+the name. A rule it learned is marked as such under Capture → Rules, can be undone from the
+transaction page, and is updated if you correct that same transaction again. Duplicate rules are
+refused. The code is `lib/history/learning.ts`.
+
 ## Moving from the old standalone webhook
 
 Add a source, open "Keep the token my phone already uses" and paste the Shortcut's current token:

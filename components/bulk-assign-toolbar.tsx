@@ -10,6 +10,7 @@ import { FormMessage } from '@/components/auth/form-shell';
 export interface BulkAssignState {
   error?: string;
   ok?: boolean;
+  notice?: string;
 }
 
 function Submit({ count, applyLabel }: { count: number; applyLabel: string }) {
@@ -80,6 +81,7 @@ export function BulkAssignToolbar({
         </div>
         <Submit count={count} applyLabel={applyLabel} />
         {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
+        {state.notice ? <FormMessage tone="notice">{state.notice}</FormMessage> : null}
       </div>
       <input type="hidden" name={valueName} value={value} />
       {selectedIds.map((id) => (

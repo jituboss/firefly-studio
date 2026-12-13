@@ -13,14 +13,20 @@ import { TransactionDetailActions } from '@/components/transactions/detail-actio
 import { Attachments, type AttachmentRow } from '@/components/transactions/attachments';
 import { fireflyGetSafe } from '@/server/firefly/api';
 import type { TransactionSplit } from '@/server/firefly/types';
+import { historyFor } from '@/server/transaction-history';
+import { listMappings } from '@/server/ingest/mappings';
+import { TransactionHistory, LearnedBanner } from '@/components/transactions/history';
+import { FormMessage } from '@/components/auth/form-shell';
 
 export const metadata: Metadata = { title: 'Transaction' };
 
 /** E5-05 — transaction detail, including every split. */
 export default async function TransactionDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ learned?: string; restored?: string; forgot?: string }>;
 }) {
   const session = await getSession();
   if (!session) redirect('/sign-in');
@@ -45,6 +51,11 @@ export default async function TransactionDetailPage({
   const groupTotal = sameCurrency
     ? splits.reduce((sum, split) => add(sum, split.amount), toDecimal(0)).toString()
     : first.amount;
+
+  const [versions, outcome] = await Promise.all([historyFor(session.user.id, id), searchParams]);
+  const lesson = outcome.learned
+    ? (await listMappings(session.user.id)).find((m) => m.id === outcome.learned)
+    : undefined;
 
   const attachments = await fireflyGetSafe<{
     data: Array<{
@@ -72,6 +83,12 @@ export default async function TransactionDetailPage({
         <ArrowLeft className="size-4" aria-hidden="true" />
         Transactions
       </Link>
+
+      {lesson ? <LearnedBanner transactionId={id} mapping={lesson} /> : null}
+      {outcome.restored ? <FormMessage tone="notice">Restored.</FormMessage> : null}
+      {outcome.forgot ? (
+        <FormMessage tone="notice">Rule removed. Your change to the transaction stays.</FormMessage>
+      ) : null}
 
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -120,6 +137,13 @@ export default async function TransactionDetailPage({
           attachments={attachmentsFor(split.transaction_journal_id)}
         />
       ))}
+
+      <TransactionHistory
+        id={id}
+        versions={versions}
+        timezone={session.user.timezone}
+        reconciled={splits.some((s) => s.reconciled)}
+      />
     </div>
   );
 }

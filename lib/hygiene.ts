@@ -47,3 +47,11 @@ function plainFirst(a: NamedAccount, b: NamedAccount): number {
 export function withoutReviewTag(tags: readonly string[] | null | undefined): string[] {
   return (tags ?? []).filter((tag) => tag !== REVIEW_TAG);
 }
+
+/** Tags less any in `drop` (the review tag may have been renamed on a source). */
+export function withoutTags(
+  tags: readonly string[] | null | undefined,
+  drop: ReadonlySet<string>,
+): string[] {
+  return (tags ?? []).filter((tag) => !drop.has(tag));
+}

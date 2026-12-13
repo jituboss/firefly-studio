@@ -71,6 +71,7 @@ export function ReviewClient({
           ))}
           <ReviewedButton count={selected.size} />
           {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
+          {state.notice ? <FormMessage tone="notice">{state.notice}</FormMessage> : null}
         </form>
       </div>
       <UncategorisedTable

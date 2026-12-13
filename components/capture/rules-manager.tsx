@@ -100,7 +100,9 @@ function describe(m: Mapping): string {
     case 'account_ref':
       return `→ ${String(v.account ?? '')}`;
     case 'payee_alias':
-      return `→ ${String(v.name ?? '')}${v.category ? ` · ${String(v.category)}` : ''}`;
+      return `→ ${String(v.name ?? '')}${v.category ? ` · ${String(v.category)}` : ''}${
+        v.learned ? ' · learned from your edit' : ''
+      }`;
     case 'category_budget':
       return `→ ${String(v.budget ?? '')}`;
     case 'category': {

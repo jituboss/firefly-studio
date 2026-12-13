@@ -47,6 +47,8 @@ export const MAPPING_SCHEMAS = {
     category: text.optional(),
     /** Match the whole name, case-insensitively, instead of treating `pattern` as a regex. */
     exact: z.boolean().optional(),
+    /** Studio added this from a correction the owner made. */
+    learned: z.boolean().optional(),
   }),
   /** Messages matching `pattern` are not transactions. */
   ignore: z.object({ note: z.string().max(200).optional() }),
@@ -236,3 +238,32 @@ export function compileMappings(rows: readonly Mapping[]): CompiledMappings {
 }
 
 export const EMPTY_MAPPINGS: CompiledMappings = compileMappings([]);
+
+/**
+ * The row that already says this: same kind and pattern, whatever its case. Booking rules may
+ * share a pattern when their conditions differ, which is how one instalment amount is told apart.
+ */
+export function duplicateOf(
+  rows: readonly { id: string; kind: string; pattern: string; value: unknown }[],
+  kind: MappingKind,
+  pattern: string,
+  value: unknown,
+  ignoreId?: string,
+): string | null {
+  const when = (v: unknown) =>
+    JSON.stringify(
+      Object.entries((v as { when?: Record<string, unknown> } | null)?.when ?? {})
+        .filter(([, x]) => x)
+        .sort(),
+    );
+  const wanted = pattern.trim().toLowerCase();
+  return (
+    rows.find(
+      (r) =>
+        r.id !== ignoreId &&
+        r.kind === kind &&
+        r.pattern.trim().toLowerCase() === wanted &&
+        (kind !== 'rule' || when(r.value) === when(value)),
+    )?.id ?? null
+  );
+}

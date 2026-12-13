@@ -1,5 +1,6 @@
 'use server';
 
+import { bulkUpdateTransactionsAction } from './transaction-actions';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fireflyWrite, FireflyRequestError } from './api';
@@ -69,6 +70,7 @@ export async function deleteCategoryAction(formData: FormData): Promise<void> {
 export interface BulkCategoryState {
   error?: string;
   ok?: boolean;
+  notice?: string;
 }
 
 /** E7-04 — set a category on every selected transaction group. */
@@ -81,23 +83,18 @@ export async function bulkSetCategoryAction(
   if (!categoryName) return { error: 'Pick or type a category.' };
   if (ids.length === 0) return { error: 'Select at least one transaction.' };
 
-  try {
-    await Promise.all(
-      ids.map((id) =>
-        fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
-          transactions: [{ category_name: categoryName }],
-        }),
-      ),
-    );
-  } catch (error) {
-    if (error instanceof FireflyRequestError) return { error: error.message };
-    throw error;
-  }
+  // One path for every bulk edit: all splits, the review tag, history and learning.
+  const form = new FormData();
+  for (const id of ids) form.append('ids', id);
+  form.set('field', 'category');
+  form.set('value', categoryName);
+  const result = await bulkUpdateTransactionsAction({}, form);
+  if (result.error) return { error: result.error };
 
   revalidatePath('/categories/uncategorised');
   revalidatePath('/transactions');
   revalidatePath('/dashboard');
-  return { ok: true };
+  return { ok: true, ...(result.notice ? { notice: result.notice } : {}) };
 }
 
 /**

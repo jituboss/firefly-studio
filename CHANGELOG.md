@@ -8,6 +8,28 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [0.23.0] - 2026-12-13
+
+### Added
+
+- **Transaction history.** The transaction page lists every version Studio has seen, with what
+  changed, who changed it, and buttons to restore a version or duplicate from it. Firefly III has
+  no API for its own edit log, so history starts with this release; changes made elsewhere are
+  noticed the next time the transaction is opened.
+- **Learning from review.** Correcting a flagged booking adds an exact payee rule for the name
+  Capture or the agent heard, shown on the page with Undo and under Capture → Rules. A second
+  correction of the same transaction updates that learned rule. Rules you wrote are never changed.
+
+### Changed
+
+- Saving, categorising or budgeting a flagged transaction removes its `needs-review` tag.
+- A rule that duplicates one you already have is refused.
+
+### Fixed
+
+- Saving an edit no longer sometimes stays on "Saving…" after the change was made.
+- Bulk category and budget changes now reach split transactions.
+
 ## [Unreleased]
 
 ## [0.21.2] - 2026-12-09

@@ -3,8 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fireflyWrite, FireflyRequestError } from './api';
+import { requireSession } from '@/server/auth/session';
+import { learnFromCorrection, reviewTags, tracked } from '@/server/transaction-history';
+import { withoutTags } from '@/lib/hygiene';
 import { getTransaction } from './queries';
 import type { Transaction } from './types';
+import type { Snapshot } from '@/lib/history/snapshot';
 import {
   buildConversionPayload,
   conversionApplied,
@@ -18,6 +22,8 @@ import { kindFromFirefly, pairProblem, type FlowType } from '@/lib/account-matri
 export interface TransactionFormState {
   error?: string;
   ok?: boolean;
+  /** Where to go next, as a full page load. */
+  redirectTo?: string;
 }
 
 export interface SplitInput {
@@ -152,6 +158,23 @@ function buildPayload(formData: FormData) {
   };
 }
 
+/**
+ * Saving an edit is reviewing it: the "needs review" tag goes. The list is sent even when empty,
+ * because Firefly keeps the old tags when none are sent.
+ */
+function clearReviewTags(
+  splits: Record<string, unknown>[],
+  before: Snapshot | null,
+  flags: ReadonlySet<string>,
+): void {
+  for (const split of splits) {
+    const previous = before?.splits.find((s) => s.journalId === split.transaction_journal_id);
+    const sent = Array.isArray(split.tags) ? (split.tags as string[]) : [];
+    const flagged = sent.some((t) => flags.has(t)) || !!previous?.tags.some((t) => flags.has(t));
+    if (flagged) split.tags = withoutTags(sent, flags);
+  }
+}
+
 export async function createTransactionAction(
   _prev: TransactionFormState,
   formData: FormData,
@@ -191,10 +214,20 @@ export async function updateTransactionAction(
   const pair = pairError(formData, type);
   if (pair) return { error: pair };
 
+  const session = await requireSession();
+  const flags = await reviewTags(session.user.id);
   let updated: Transaction;
+  let learned: Awaited<ReturnType<typeof learnFromCorrection>> = null;
   try {
-    updated = (await fireflyWrite<{ data: Transaction }>(`/v1/transactions/${id}`, 'PUT', payload))
-      .data;
+    const { result, before, after } = await tracked(
+      { userId: session.user.id, groupId: id, action: 'edited' },
+      (previous) => {
+        clearReviewTags(payload.transactions as Record<string, unknown>[], previous, flags);
+        return fireflyWrite<{ data: Transaction }>(`/v1/transactions/${id}`, 'PUT', payload);
+      },
+    );
+    updated = result.data;
+    learned = await learnFromCorrection(session.user.id, id, before, after);
   } catch (error) {
     if (error instanceof FireflyRequestError) return { error: error.message };
     throw error;
@@ -209,10 +242,13 @@ export async function updateTransactionAction(
     };
   }
 
-  revalidatePath('/transactions');
-  revalidatePath(`/transactions/${id}`);
-  revalidatePath('/dashboard');
-  redirect(`/transactions/${id}`);
+  /*
+   * No redirect() or revalidatePath() here: together they make Next render the next page into
+   * this POST's response, which the browser then drops about half the time, leaving the button on
+   * "Saving…" though the write landed (see quickAddTransactionAction). The browser does a full
+   * load of the destination instead, which reads everything fresh.
+   */
+  return { ok: true, redirectTo: `/transactions/${id}${learned ? `?learned=${learned.id}` : ''}` };
 }
 
 /**
@@ -286,10 +322,19 @@ export async function convertTransactionAction(
     group.attributes.group_title ?? null,
   );
 
+  const session = await requireSession();
+  const flags = await reviewTags(session.user.id);
   let updated: Transaction;
   try {
-    updated = (await fireflyWrite<{ data: Transaction }>(`/v1/transactions/${id}`, 'PUT', payload))
-      .data;
+    const { result } = await tracked(
+      { userId: session.user.id, groupId: id, action: 'converted' },
+      (previous) => {
+        // Changing what kind of transaction it is counts as having looked at it.
+        clearReviewTags(payload.transactions as Record<string, unknown>[], previous, flags);
+        return fireflyWrite<{ data: Transaction }>(`/v1/transactions/${id}`, 'PUT', payload);
+      },
+    );
+    updated = result.data;
   } catch (error) {
     if (error instanceof FireflyRequestError) return { error: error.message };
     throw error;
@@ -343,15 +388,18 @@ export async function setReconciledAction(formData: FormData): Promise<void> {
   const group = (await getTransaction(id)).data;
   const splits = group.attributes.transactions;
 
-  await fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
-    ...(splits.length > 1
-      ? { group_title: group.attributes.group_title ?? 'Split transaction' }
-      : {}),
-    transactions: splits.map((split) => ({
-      transaction_journal_id: split.transaction_journal_id,
-      reconciled: split.transaction_journal_id === journalId ? reconciled : split.reconciled,
-    })),
-  });
+  const session = await requireSession();
+  await tracked({ userId: session.user.id, groupId: id, action: 'reconciled' }, () =>
+    fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
+      ...(splits.length > 1
+        ? { group_title: group.attributes.group_title ?? 'Split transaction' }
+        : {}),
+      transactions: splits.map((split) => ({
+        transaction_journal_id: split.transaction_journal_id,
+        reconciled: split.transaction_journal_id === journalId ? reconciled : split.reconciled,
+      })),
+    }),
+  );
 
   revalidatePath(`/transactions/${id}`);
   revalidatePath('/transactions');
@@ -431,21 +479,38 @@ export async function bulkUpdateTransactionsAction(
    * Reading each group first costs a GET per transaction. That is the price of
    * the edit actually happening.
    */
+  const session = await requireSession();
+  const flags = await reviewTags(session.user.id);
   const results = await Promise.allSettled(
     ids.map(async (id) => {
       const group = (await getTransaction(id)).data;
       const splits = group.attributes.transactions;
-      return fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
-        ...(splits.length > 1
-          ? { group_title: group.attributes.group_title ?? 'Split transaction' }
-          : {}),
-        transactions: splits.map((split) => ({
-          transaction_journal_id: split.transaction_journal_id,
-          ...payload,
-        })),
-      });
+      return tracked({ userId: session.user.id, groupId: id, action: 'edited' }, () =>
+        fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
+          ...(splits.length > 1
+            ? { group_title: group.attributes.group_title ?? 'Split transaction' }
+            : {}),
+          transactions: splits.map((split) => ({
+            transaction_journal_id: split.transaction_journal_id,
+            // Setting a category or budget is a review; typed tags are taken as typed.
+            ...(field !== 'tags' && split.tags?.some((t) => flags.has(t))
+              ? { tags: withoutTags(split.tags, flags) }
+              : {}),
+            ...payload,
+          })),
+        }),
+      );
     }),
   );
+  // One at a time, so the same payee corrected twice adds one rule.
+  let learnedCount = 0;
+  for (const [index, done] of results.entries()) {
+    if (done.status !== 'fulfilled') continue;
+    const { before, after } = done.value;
+    if (await learnFromCorrection(session.user.id, ids[index]!, before, after)) {
+      learnedCount += 1;
+    }
+  }
 
   const failed = results.filter((result) => result.status === 'rejected');
 
@@ -469,7 +534,14 @@ export async function bulkUpdateTransactionsAction(
     };
   }
 
-  return { ok: true, notice: `Updated ${results.length}.` };
+  return {
+    ok: true,
+    notice: `Updated ${results.length}.${
+      learnedCount
+        ? ` Studio learned ${learnedCount} payee rule${learnedCount === 1 ? '' : 's'} (Capture → Rules).`
+        : ''
+    }`,
+  };
 }
 
 /** E5-11 — delete every selected group. Same all-or-partial reporting. */

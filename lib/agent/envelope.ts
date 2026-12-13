@@ -55,6 +55,8 @@ export type ErrorCode = keyof typeof ERROR_CODES;
 
 /** A booked entry as an agent sees it. `id` is what `revise` and `undo` take. */
 export interface EntrySummary {
+  /** Stored only: the payee name as heard when it was booked to the fallback account. */
+  heard?: string;
   type: string;
   amount: string;
   currency: string;

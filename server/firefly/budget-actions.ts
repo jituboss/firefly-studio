@@ -1,5 +1,6 @@
 'use server';
 
+import { bulkUpdateTransactionsAction } from './transaction-actions';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { fireflyWrite, FireflyRequestError } from './api';
@@ -157,6 +158,7 @@ export async function deleteBudgetLimitAction(formData: FormData): Promise<void>
 export interface BulkBudgetState {
   error?: string;
   ok?: boolean;
+  notice?: string;
 }
 
 /** E6-05 — bulk-assign a budget to selected transactions from the without-budget page. */
@@ -169,22 +171,17 @@ export async function bulkSetBudgetAction(
   if (!budgetName) return { error: 'Pick or type a budget.' };
   if (ids.length === 0) return { error: 'Select at least one transaction.' };
 
-  try {
-    await Promise.all(
-      ids.map((id) =>
-        fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
-          transactions: [{ budget_name: budgetName }],
-        }),
-      ),
-    );
-  } catch (error) {
-    if (error instanceof FireflyRequestError) return { error: error.message };
-    throw error;
-  }
+  // One path for every bulk edit: all splits, the review tag, history and learning.
+  const form = new FormData();
+  for (const id of ids) form.append('ids', id);
+  form.set('field', 'budget');
+  form.set('value', budgetName);
+  const result = await bulkUpdateTransactionsAction({}, form);
+  if (result.error) return { error: result.error };
 
   revalidatePath('/budgets/transactions-without-budget');
   revalidatePath('/budgets');
   revalidatePath('/transactions');
   revalidatePath('/dashboard');
-  return { ok: true };
+  return { ok: true, ...(result.notice ? { notice: result.notice } : {}) };
 }
