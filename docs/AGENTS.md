@@ -29,14 +29,18 @@ Other per-agent settings: **main account** (used when an entry names none), **as
 more than** an amount (the entry waits for a confirming call), **change window** in days (default 7),
 **plain notes** (accept casual text like “lunch 500 at Kimbap”; off by default so bank-message
 parsing is not loosened), a requests-per-minute limit, and the tag put on everything it books. The
-**daily money check** section holds the alert thresholds, the payees never reported as unusual, and
+**Alerts** section holds the alert thresholds, the payees never reported as unusual, and
 **cards and loans** (below); **balance corrections** holds how `adjust` books a gap (see _Balance
 corrections_); and a list of payees never reported as recurring charges.
 
 **Cards and loans.** Firefly only knows a liability as `loan`, `debt` or `mortgage`, so the owner says
-what each one is, one account per line: `Gold Card: card, limit 500000, due 15`, `Home: mortgage`
-(kind is `card`, `loan`, `mortgage` or `other`; the older `Gold Card: 15` still reads as a card due on the
-15th). Where nothing is set, Studio goes by Firefly's type, then the word “card” in the name.
+what each one is: the editor lists the liability accounts from Firefly, each with a type (card, loan,
+mortgage or other), a credit limit for a card, and a payment due day. An account left on “Auto” goes by
+Firefly's type, then the word “card” in the name.
+
+The agent's page has three tabs: **Activity** (recent calls, filterable to those needing review or
+refused), **Settings** (all the settings above in sections, saved together) and **Connect** (the endpoint,
+token, a test call and revoking the agent).
 
 ### Accounts, nicknames and transfers
 
@@ -193,9 +197,9 @@ with nothing to report it answers `findings: []` and `message: "Nothing needs at
 | `budget_pace`   | a budget is at least 80% spent **and** at least 15 points ahead of the calendar month, or is over                                                                                                                                                                              |
 | `unusual_spend` | a spend today is at least 3× that payee's usual (the median of earlier bookings, at least two) and at least the floor (1000 in your currency), or any single spend reaches `big_amount` (10000)                                                                                |
 
-Every threshold is a setting on the agent (Capture → Agents → the agent → _Daily money check_) and can be
+Every threshold is a setting on the agent (Capture → Agents → the agent → _Settings → Alerts_) and can be
 overridden per call (`bills_days`, `card_days`, `budget_spent_percent`, `budget_ahead_points`,
-`unusual_multiple`, `unusual_floor`, `big_amount`). A card's payment day is part of its line under _Cards
+`unusual_multiple`, `unusual_floor`, `big_amount`). A card's payment day is set under _Cards
 and loans_; a card without a day is never reported as due. `unusual_spend` reports one finding per payee,
 the largest ratio, biggest first, and skips the payees the owner listed (a catch-all account such as
 “Fallback” by default). Amounts in `title` and `detail` carry the currency symbol and thousands separators.

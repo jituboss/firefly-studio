@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '@/server/db';
 import { agentCalls } from '@/server/db/schema';
 import type { Envelope } from '@/lib/agent/envelope';
@@ -92,13 +92,42 @@ export async function recentCalls(
   userId: string,
   sourceId: string,
   limit = 25,
+  statuses?: string[],
 ): Promise<CallRow[]> {
   return db
     .select()
     .from(agentCalls)
-    .where(and(eq(agentCalls.userId, userId), eq(agentCalls.sourceId, sourceId)))
+    .where(
+      and(
+        eq(agentCalls.userId, userId),
+        eq(agentCalls.sourceId, sourceId),
+        statuses ? inArray(agentCalls.status, statuses) : undefined,
+      ),
+    )
     .orderBy(desc(agentCalls.createdAt))
     .limit(limit);
+}
+
+/** How the last 24 hours went. */
+export async function callSummary(
+  userId: string,
+  sourceId: string,
+): Promise<{ total: number; review: number; failed: number }> {
+  const [row] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      review: sql<number>`count(*) filter (where ${agentCalls.status} = 'needs_review')::int`,
+      failed: sql<number>`count(*) filter (where ${agentCalls.status} = 'refused')::int`,
+    })
+    .from(agentCalls)
+    .where(
+      and(
+        eq(agentCalls.userId, userId),
+        eq(agentCalls.sourceId, sourceId),
+        gt(agentCalls.createdAt, sql`now() - interval '24 hours'`),
+      ),
+    );
+  return row ?? { total: 0, review: 0, failed: 0 };
 }
 
 export async function getCall(userId: string, id: string): Promise<CallRow | null> {

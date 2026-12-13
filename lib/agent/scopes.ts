@@ -229,9 +229,9 @@ export const formatLiabilities = (profiles: Record<string, LiabilityProfile>): s
     })
     .join('\n');
 
-/** A list typed as one name per line (or comma separated). */
+/** A list typed as one name per line. A comma is part of a name (“Acme, Inc.”). */
 export function namesOf(raw: unknown): string[] {
-  const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[\n,]/) : [];
+  const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/\r?\n/) : [];
   return [
     ...new Set(
       parts

@@ -39,6 +39,21 @@ Each released version is published to Docker Hub as
 - `report` `compare` takes `same_span`: a month in progress is compared with the same number of days of the other period
   (1–9 Dec against 1–9 Nov) instead of the whole of it.
 
+## [0.22.0] - 2026-12-13
+
+**The agent page is easier to use.** It was one long page; it is now three tabs. No API or data changes.
+
+### Changed
+
+- **Activity, Settings and Connect tabs** on an agent's page, with its status and Pause always in the header.
+- **Activity** shows the last 24 hours at a glance and filters calls to those needing review or refused.
+- **Settings** are grouped into sections with a side menu on wide screens. A save bar appears only when something
+  has changed, with Discard; a refused save keeps what you typed.
+- **Cards & loans** is a row per account from Firefly (type, credit limit, due day) instead of a text box. Saved
+  settings carry over.
+- Category and payee lists are searchable chips. A name containing a comma is now kept whole.
+- The plug accounts for balance corrections are shown only in plug mode.
+
 ## [0.21.0] - 2026-12-09
 
 **Agent reports now match what the owner means.** Found by running the Agents API side by side with an

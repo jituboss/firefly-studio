@@ -2,189 +2,191 @@
 
 import * as React from 'react';
 import { useActionState } from 'react';
-import { FlaskConical, KeyRound, Pause, Play, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ConfirmButton } from '@/components/ui/confirm';
 import { Input, Label } from '@/components/ui/input';
 import { FormMessage } from '@/components/auth/form-shell';
-import { CopyField } from '@/components/capture/copy-button';
-import { SettingsFields } from '@/components/agents/settings-fields';
-import { ConnectionDetails } from '@/components/agents/connection-details';
 import {
-  deleteAgentAction,
-  rotateAgentTokenAction,
-  setAgentStatusAction,
-  testAgentAction,
-  updateAgentAction,
-  type AgentActionState,
-  type TestState,
-} from '@/server/agent/actions';
+  AlertFields,
+  BookingFields,
+  CardFields,
+  CorrectionFields,
+  PermissionFields,
+  ReportFields,
+} from '@/components/agents/settings-fields';
+import { updateAgentAction, type AgentActionState } from '@/server/agent/actions';
 import type { AgentSettings } from '@/lib/agent/scopes';
-import { cn } from '@/lib/utils';
+import type { LiabilityAccount } from '@/server/agent/liability-accounts';
 
-export function AgentSettingsPanel({
-  agent,
-  accounts,
-  origin,
-}: {
-  agent: {
-    id: string;
-    label: string;
-    status: 'active' | 'paused';
-    tokenHint: string;
-    settings: AgentSettings;
-  };
+const SECTIONS = [
+  ['permissions', 'Permissions'],
+  ['booking', 'Booking'],
+  ['cards', 'Cards & loans'],
+  ['alerts', 'Alerts'],
+  ['reports', 'Reports'],
+  ['corrections', 'Balance corrections'],
+] as const;
+
+interface Props {
+  agent: { id: string; label: string; status: 'active' | 'paused'; settings: AgentSettings };
   accounts: string[];
-  origin: string;
-}) {
+  liabilities: LiabilityAccount[];
+}
+
+export function AgentSettingsForm({ agent, accounts, liabilities }: Props) {
   const [saved, save, saving] = useActionState<AgentActionState, FormData>(updateAgentAction, {});
-  const [rotated, rotate, rotating] = useActionState<AgentActionState, FormData>(
-    rotateAgentTokenAction,
-    {},
-  );
-  const [tested, test, testing] = useActionState<TestState, FormData>(testAgentAction, {});
-  const paused = agent.status === 'paused';
-  // The fields are uncontrolled. React resets a form after its action, and a <select> or a checkbox does not take the new
-  // `defaultValue` that arrives with the refreshed page, so the old value showed until a reload. A new key remounts the form
-  // with what was saved.
-  const formKey = JSON.stringify([agent.label, agent.settings]);
+  const [discards, setDiscards] = React.useState(0);
+  // The fields are uncontrolled. A new key remounts them with what was saved (or, after
+  // "Discard", with what is stored).
+  const formKey = JSON.stringify([agent.label, agent.settings, discards]);
 
   return (
-    <div className="space-y-8">
-      <section
-        className={cn(
-          'flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-5',
-          paused ? 'border-warning/40 bg-warning-muted/30' : 'bg-card',
-        )}
-      >
-        <div>
-          <h2 className="font-semibold">{paused ? 'Paused' : 'Active'}</h2>
-          <p className="text-muted-foreground text-sm">
-            {paused
-              ? 'Every call is refused until you resume it. Nothing is lost.'
-              : 'Pause it to stop every call at once, without revoking the token.'}
-          </p>
-        </div>
-        <form action={setAgentStatusAction}>
-          <input type="hidden" name="agentId" value={agent.id} />
-          <input type="hidden" name="status" value={paused ? 'active' : 'paused'} />
-          <Button type="submit" variant={paused ? 'default' : 'outline'}>
-            {paused ? (
-              <Play className="size-4" aria-hidden="true" />
-            ) : (
-              <Pause className="size-4" aria-hidden="true" />
-            )}
-            {paused ? 'Resume' : 'Pause'}
-          </Button>
-        </form>
-      </section>
+    <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-8">
+      <nav aria-label="Settings sections" className="hidden lg:block">
+        <ul className="sticky top-20 space-y-1 text-sm">
+          {SECTIONS.map(([id, label]) => (
+            <li key={id}>
+              <a
+                href={`#${id}`}
+                className="text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:outline-ring flex min-h-9 items-center rounded-md px-3 focus-visible:outline-2"
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <Fields
+        key={formKey}
+        agent={agent}
+        accounts={accounts}
+        liabilities={liabilities}
+        save={save}
+        saving={saving}
+        saved={saved}
+        onDiscard={() => setDiscards((n) => n + 1)}
+      />
+    </div>
+  );
+}
 
-      <form key={formKey} action={save} className="bg-card space-y-6 rounded-2xl border p-6">
-        <input type="hidden" name="agentId" value={agent.id} />
-        <input type="hidden" name="status" value={agent.status} />
-        <h2 className="font-semibold">Settings</h2>
+/** Has anything in the form changed since it was mounted? */
+function useDirty(form: React.RefObject<HTMLFormElement | null>): boolean {
+  const [dirty, setDirty] = React.useState(false);
+  React.useEffect(() => {
+    const node = form.current;
+    if (!node) return;
+    const read = () =>
+      JSON.stringify([...new FormData(node).entries()].map(([k, v]) => [k, String(v)]));
+    const initial = read();
+    const check = () => setDirty(read() !== initial);
+    // Typing fires events; the chip and row editors change hidden inputs, which fire none.
+    node.addEventListener('input', check);
+    node.addEventListener('change', check);
+    const observer = new MutationObserver(check);
+    observer.observe(node, { subtree: true, attributes: true, attributeFilter: ['value'] });
+    return () => {
+      node.removeEventListener('input', check);
+      node.removeEventListener('change', check);
+      observer.disconnect();
+    };
+  }, [form]);
+  return dirty;
+}
+
+function Fields({
+  agent,
+  accounts,
+  liabilities,
+  save,
+  saving,
+  saved,
+  onDiscard,
+}: Props & {
+  save: (data: FormData) => void;
+  saving: boolean;
+  saved: AgentActionState;
+  onDiscard: () => void;
+}) {
+  const form = React.useRef<HTMLFormElement>(null);
+  const dirty = useDirty(form);
+  const id = (name: string) => `edit-${name}`;
+  const props = { settings: agent.settings, id };
+
+  return (
+    <form
+      ref={form}
+      // Submitted by hand: a form `action` resets the fields afterwards, which would throw away
+      // the edits when the server refuses one of them.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        React.startTransition(() => save(data));
+      }}
+      className="min-w-0 space-y-5"
+    >
+      <input type="hidden" name="agentId" value={agent.id} />
+      <input type="hidden" name="status" value={agent.status} />
+      <Section id="permissions" title="Permissions">
         <div className="space-y-1.5 sm:max-w-sm">
-          <Label htmlFor="settings-label">Name</Label>
-          <Input
-            id="settings-label"
-            name="label"
-            defaultValue={agent.label}
-            required
-            maxLength={80}
-          />
+          <Label htmlFor={id('label')}>Name</Label>
+          <Input id={id('label')} name="label" defaultValue={agent.label} required maxLength={80} />
         </div>
-        <SettingsFields settings={agent.settings} accounts={accounts} idPrefix="edit" />
-        <div className="flex flex-wrap items-center gap-3">
+        <PermissionFields {...props} />
+      </Section>
+      <Section id="booking" title="Booking">
+        <BookingFields {...props} accounts={accounts} />
+      </Section>
+      <Section id="cards" title="Cards & loans">
+        <CardFields {...props} liabilities={liabilities} />
+      </Section>
+      <Section id="alerts" title="Alerts">
+        <AlertFields {...props} />
+      </Section>
+      <Section id="reports" title="Reports">
+        <ReportFields {...props} />
+      </Section>
+      <Section id="corrections" title="Balance corrections">
+        <CorrectionFields {...props} />
+      </Section>
+
+      <div aria-live="polite">
+        {!dirty && saved.notice ? <FormMessage tone="notice">{saved.notice}</FormMessage> : null}
+      </div>
+      {dirty || saved.error ? (
+        <div className="bg-card/95 sticky bottom-20 z-20 flex flex-wrap items-center gap-3 rounded-2xl border p-3 shadow-lg backdrop-blur md:bottom-4">
+          <p className="text-muted-foreground mr-auto text-sm">Unsaved changes</p>
+          {saved.error ? <FormMessage tone="error">{saved.error}</FormMessage> : null}
+          <Button type="button" variant="outline" onClick={onDiscard} disabled={saving}>
+            Discard
+          </Button>
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
-          {saved.error ? <FormMessage tone="error">{saved.error}</FormMessage> : null}
-          {saved.notice ? <FormMessage tone="notice">{saved.notice}</FormMessage> : null}
         </div>
-      </form>
+      ) : null}
+    </form>
+  );
+}
 
-      <section className="bg-card space-y-4 rounded-2xl border p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Connect it</h2>
-            <p className="text-muted-foreground text-sm">
-              Token <code className="font-mono text-xs">{agent.tokenHint}</code>
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <form action={test}>
-              <input type="hidden" name="agentId" value={agent.id} />
-              <Button type="submit" variant="outline" disabled={testing}>
-                <FlaskConical className="size-4" aria-hidden="true" />
-                {testing ? 'Testing…' : 'Send a test'}
-              </Button>
-            </form>
-            <form action={rotate}>
-              <input type="hidden" name="agentId" value={agent.id} />
-              <ConfirmButton
-                variant="outline"
-                confirmLabel="Make a new token"
-                title="Replace this token?"
-                message="The current token stops working immediately. Whatever uses it must be given the new one."
-                pendingLabel="Working…"
-                disabled={rotating}
-              >
-                <KeyRound className="size-3.5" aria-hidden="true" />
-                New token
-              </ConfirmButton>
-            </form>
-          </div>
-        </div>
-        {tested.error ? <FormMessage tone="error">{tested.error}</FormMessage> : null}
-        {tested.results ? (
-          <ul className="space-y-2" aria-label="Test results">
-            {tested.results.map((r) => (
-              <li
-                key={r.label}
-                className={cn(
-                  'rounded-lg border p-3 text-sm',
-                  r.ok
-                    ? 'border-income/30 bg-income-muted/30'
-                    : 'border-expense/30 bg-expense-muted/30',
-                )}
-              >
-                <span className="font-medium">{r.label}: </span>
-                {r.message}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {rotated.error ? <FormMessage tone="error">{rotated.error}</FormMessage> : null}
-        {rotated.token ? (
-          <div className="space-y-2">
-            <FormMessage tone="notice">{rotated.notice ?? 'New token created.'}</FormMessage>
-            <CopyField label="New token (shown once)" value={rotated.token} secret />
-          </div>
-        ) : null}
-        <ConnectionDetails origin={origin} token={rotated.token ?? null} />
-      </section>
-
-      <section className="border-expense/30 bg-expense-muted/20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-6">
-        <div>
-          <h2 className="font-semibold">Revoke this agent</h2>
-          <p className="text-muted-foreground text-sm">
-            Its token stops working at once and its call history is removed. Transactions it booked
-            stay in Firefly.
-          </p>
-        </div>
-        <form action={deleteAgentAction}>
-          <input type="hidden" name="agentId" value={agent.id} />
-          <ConfirmButton
-            confirmLabel="Revoke"
-            title="Revoke this agent?"
-            message="Its token stops working immediately and its call history is removed. Booked transactions stay in Firefly."
-            pendingLabel="Revoking…"
-          >
-            <Trash2 className="size-3.5" aria-hidden="true" />
-            Revoke
-          </ConfirmButton>
-        </form>
-      </section>
-    </div>
+function Section({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="bg-card scroll-mt-20 space-y-4 rounded-2xl border p-5"
+    >
+      <h3 id={`${id}-title`} className="font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }
