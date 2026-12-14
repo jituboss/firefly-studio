@@ -233,15 +233,17 @@ export default async function BudgetsPage({
               <li key={budget.id}>
                 <Link href={`/budgets/${budget.id}`}>
                   <Card className="hover:bg-accent/30 min-w-0 transition-colors">
-                    <CardContent className="min-w-0 space-y-2 p-5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate font-medium">{b.name}</span>
+                    <CardContent className="min-w-0 space-y-2 p-4 sm:p-5">
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="min-w-0 font-medium break-words sm:truncate">
+                            {b.name}
+                          </span>
                           {!b.active ? <Badge variant="secondary">Inactive</Badge> : null}
                           {overBudget ? <Badge variant="expense">Over budget</Badge> : null}
                           {behindPace ? <Badge variant="warning">Spending fast</Badge> : null}
                         </div>
-                        <div className="text-right text-sm">
+                        <div className="text-sm sm:text-right">
                           <Amount
                             value={spentAmount}
                             currency={primaryCurrency}
@@ -329,7 +331,9 @@ function SummaryTile({
   note?: string;
 }) {
   return (
-    <Card className="min-w-0 overflow-hidden">
+    // Three tiles in two columns on a phone: the last takes the whole row
+    // rather than leaving a hole beside it.
+    <Card className="min-w-0 overflow-hidden max-sm:last:col-span-2">
       <CardContent className="min-w-0 p-3 sm:p-4">
         <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</p>
         <div className="mt-1 min-w-0 sm:mt-1.5">

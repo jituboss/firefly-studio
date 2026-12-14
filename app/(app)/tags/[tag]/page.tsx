@@ -79,7 +79,7 @@ export default async function TagDetailPage({
     <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6">
       <Link
         href="/tags"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors max-sm:min-h-9"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Tags

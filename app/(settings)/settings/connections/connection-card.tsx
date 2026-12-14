@@ -86,7 +86,9 @@ export function ConnectionCard({
           </div>
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground text-xs">Firefly account</dt>
-            <dd className="truncate">{connection.remoteUserEmail ?? '—'}</dd>
+            <dd className="min-w-0 break-all max-sm:text-right sm:truncate">
+              {connection.remoteUserEmail ?? '—'}
+            </dd>
           </div>
           <div className="flex justify-between gap-2 sm:block">
             <dt className="text-muted-foreground text-xs">Token</dt>

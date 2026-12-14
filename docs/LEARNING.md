@@ -770,6 +770,16 @@ cost someone else a day.
   (`check:a11y`, `check:responsive`) look for the browser build matching the
   installed version, and 1.65.1 wants one that is not cached.
 
+## 7l. Lessons from 1.2.0
+
+- **Next reserves filenames at any extension.** A helper called `template.ts`
+  became that route's Template and crashed `/recurring/new` for two releases.
+  Typecheck, lint and build all passed. `tests/unit/app-router-filenames.test.ts`
+  now fails on it; open every new route once in a browser.
+- **Firefly recreates a deleted recurring entry.** When folding a duplicate, the
+  scheduled entry must be the survivor; editing its date or `external_id` does
+  not make Firefly generate it again.
+
 ## 8. Testing approach — what exists and what deliberately doesn't
 
 - **722 Vitest unit tests** in 46 files, over pure `lib/` modules plus four server modules. Run `pnpm test`, or

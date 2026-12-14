@@ -78,7 +78,7 @@ export default async function TransactionDetailPage({
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <Link
         href="/transactions"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm max-sm:min-h-9"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Transactions
@@ -151,9 +151,9 @@ export default async function TransactionDetailPage({
 /** Accounts on a transaction are navigable; a bare name is a dead end. */
 function AccountRef({ id, name }: { id: string | null; name: string | null }) {
   if (!name) return <span className="text-muted-foreground">—</span>;
-  if (!id) return <span className="truncate">{name}</span>;
+  if (!id) return <span className="min-w-0 break-words sm:truncate">{name}</span>;
   return (
-    <Link href={`/accounts/${id}`} className="truncate hover:underline">
+    <Link href={`/accounts/${id}`} className="min-w-0 break-words hover:underline sm:truncate">
       {name}
     </Link>
   );
@@ -230,7 +230,7 @@ function SplitCard({
                 Split {index + 1}
               </p>
             ) : null}
-            <p className="truncate font-medium">{split.description}</p>
+            <p className="font-medium break-words">{split.description}</p>
             {split.reconciled ? (
               <Badge variant="outline" className="mt-1">
                 Reconciled
@@ -250,7 +250,7 @@ function SplitCard({
           {fields.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3 sm:block">
               <dt className="text-muted-foreground text-xs">{label}</dt>
-              <dd className="truncate">{value}</dd>
+              <dd className="min-w-0 break-words max-sm:text-right sm:truncate">{value}</dd>
             </div>
           ))}
         </dl>

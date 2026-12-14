@@ -153,7 +153,7 @@ export default async function AccountsPage({
       </header>
 
       {view === 'money' ? (
-        <section className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
+        <section className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
           <SummaryTile
             label="Net worth"
             value={summary.netWorth}

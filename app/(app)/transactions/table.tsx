@@ -83,6 +83,7 @@ export function TransactionTable({
   onToggle,
   onToggleDay,
   onToggleAll,
+  pager,
 }: {
   transactions: Transaction[];
   timezone: string;
@@ -100,6 +101,9 @@ export function TransactionTable({
   onToggleDay?: (groupIds: string[], select: boolean) => void;
   /** Select or clear everything on the page, from the column header. */
   onToggleAll?: (select: boolean) => void;
+  /** Takes the column labels' place on a phone, where they say nothing and a
+   *  separate pager row costs a whole band above the first transaction. */
+  pager?: React.ReactNode;
 }) {
   const selecting = Boolean(onToggle);
   /*
@@ -272,6 +276,7 @@ export function TransactionTable({
         className={cn(
           'bg-muted/50 text-muted-foreground supports-[backdrop-filter]:bg-muted/70 sticky top-14 z-10 border-b py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase backdrop-blur-sm',
           rowGrid,
+          pager ? 'max-sm:py-1.5' : null,
         )}
       >
         {selecting ? (
@@ -285,10 +290,13 @@ export function TransactionTable({
           </label>
         ) : null}
         <div className={cn('grid min-w-0', contentColumns)}>
-          <span>Description</span>
+          {pager ? (
+            <div className="col-span-2 min-w-0 tracking-normal normal-case sm:hidden">{pager}</div>
+          ) : null}
+          <span className={cn(pager && 'max-sm:hidden')}>Description</span>
           <span className="hidden md:block">Account</span>
           <span className="hidden md:block">Category</span>
-          <span className="text-right">Amount</span>
+          <span className={cn('text-right', pager && 'max-sm:hidden')}>Amount</span>
         </div>
       </div>
 
@@ -303,7 +311,8 @@ export function TransactionTable({
               top: 0,
               left: 0,
               width: '100%',
-              height: item.size,
+              // Day headers are fixed; transaction rows take what their text needs.
+              height: row.kind === 'day' ? item.size : undefined,
               // Subtract the list's document offset: the window virtualiser
               // reports positions relative to the page, not to this container.
               transform: `translateY(${item.start - scrollMargin}px)`,
@@ -382,10 +391,16 @@ export function TransactionTable({
             const isSelected = selected?.has(groupId) ?? false;
 
             return (
-              <div key={`${groupId}-${split.transaction_journal_id}`} style={style}>
+              <div
+                key={`${groupId}-${split.transaction_journal_id}`}
+                ref={virtualizer.measureElement}
+                data-index={item.index}
+                style={style}
+              >
                 <div
+                  style={{ minHeight: rowHeight }}
                   className={cn(
-                    'hover:bg-accent/50 h-full border-b transition-colors',
+                    'hover:bg-accent/50 border-b transition-colors max-md:py-1.5',
                     // A left rule reads as "this row is picked" far faster than
                     // a background wash, which is easy to mistake for hover.
                     isSelected && 'bg-primary/[0.07] shadow-[inset_2px_0_0_0_var(--primary)]',
@@ -395,7 +410,7 @@ export function TransactionTable({
                   {selecting ? (
                     // A sibling of the link, not a child of it: a checkbox
                     // nested inside an anchor toggles AND navigates.
-                    <label className={checkboxCell}>
+                    <label className={cn(checkboxCell, 'self-stretch')}>
                       <Checkbox
                         aria-label={`Select ${split.description}`}
                         checked={isSelected}
@@ -421,7 +436,9 @@ export function TransactionTable({
                           aria-hidden="true"
                           className={cn('size-1.5 shrink-0 rounded-full', DOT_TONE[tone])}
                         />
-                        <span className="truncate text-sm font-medium">{split.description}</span>
+                        <span className="min-w-0 text-sm leading-5 font-medium break-words md:truncate">
+                          {split.description}
+                        </span>
                         {splitCount > 1 ? (
                           <Badge variant="secondary" className="shrink-0">
                             split {splitCount}
@@ -440,8 +457,8 @@ export function TransactionTable({
                         always the same one — and the category as a chip so it
                         reads as a label rather than more of the same sentence.
                       */}
-                      <span className="mt-0.5 flex items-center gap-1.5 md:hidden">
-                        <span className="text-muted-foreground min-w-0 truncate text-xs">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 md:hidden">
+                        <span className="text-muted-foreground min-w-0 text-xs break-words">
                           {counterparty}
                         </span>
                         {split.category_name ? (

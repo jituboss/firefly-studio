@@ -166,7 +166,10 @@ export function SearchBar({ initialQuery }: { initialQuery: string }) {
           aria-expanded={showOperators || showRecent}
           role="combobox"
           aria-controls="search-suggestions"
-          className={cn('pr-8 pl-8', unknown.length > 0 && 'border-warning')}
+          className={cn(
+            'pr-8 pl-8 max-sm:placeholder:text-xs',
+            unknown.length > 0 && 'border-warning',
+          )}
         />
         {value ? (
           <button

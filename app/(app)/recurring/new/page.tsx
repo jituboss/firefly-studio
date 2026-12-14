@@ -6,7 +6,7 @@ import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { RecurrenceForm } from '../recurrence-form';
 import { loadRecurrenceFormData } from '../form-data';
-import { templateFrom } from './template';
+import { templateFrom } from './prefill';
 import { now, toApiDate } from '@/lib/date';
 
 export const metadata: Metadata = { title: 'New recurring transaction' };

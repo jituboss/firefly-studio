@@ -151,7 +151,7 @@ export function AccountBrowser({
               aria-selected={view === entry.id}
               onClick={() => switchView(entry.id)}
               className={cn(
-                'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors max-sm:py-2',
                 view === entry.id
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',

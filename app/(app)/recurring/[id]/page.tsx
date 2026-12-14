@@ -12,6 +12,7 @@ import { TransactionList } from '@/components/transactions/transaction-list';
 import { RecurrenceForm } from '../recurrence-form';
 import { loadRecurrenceFormData } from '../form-data';
 import { DeleteRecurrenceButton, TriggerPanel } from './trigger-panel';
+import { tidySchedule } from '@/lib/schedule-text';
 import { Tabs } from '@/components/ui/tabs';
 
 export const metadata: Metadata = { title: 'Recurring transaction' };
@@ -53,7 +54,7 @@ export default async function RecurrenceDetailPage({
     <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6">
       <Link
         href="/recurring"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors max-sm:min-h-9"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Recurring
@@ -63,7 +64,7 @@ export default async function RecurrenceDetailPage({
         <div className="min-w-0 space-y-1">
           <h1 className="truncate text-2xl font-semibold tracking-tight">{a.title}</h1>
           <p className="text-muted-foreground text-sm">
-            {repetition?.description ?? 'No schedule'}
+            {repetition?.description ? tidySchedule(repetition.description) : 'No schedule'}
             {a.active ? '' : ' · paused'}
           </p>
         </div>

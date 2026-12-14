@@ -32,6 +32,7 @@ import {
 } from '@/lib/notifications/rules';
 import { localParts } from '@/lib/notifications/settings';
 import { logger } from '@/lib/logger';
+import { reconcileScheduled } from '@/server/recurring/reconcile';
 import { notify, preferencesFor, resolveByKey, resolvePreference } from './service';
 import type { Kind } from '@/lib/notifications/catalog';
 
@@ -459,6 +460,30 @@ async function createdSince(since: string): Promise<Transaction[]> {
   return found.filter((group) => Date.parse(group.attributes.created_at) > after);
 }
 
+/** First, so that nothing below reports the copy that is about to be folded away. */
+async function scheduledPayments(sweep: Sweep): Promise<void> {
+  const { merged, doubtful } = await reconcileScheduled(sweep.userId, sweep.today);
+  for (const entry of merged) {
+    await sweep.emit('transaction.matched', entry.groupId, {
+      ...entry,
+      amount: amountOf(entry.amount),
+    });
+  }
+  for (const { scheduled, actual } of doubtful) {
+    await sweep.emit(
+      'transaction.duplicate_suspected',
+      `${scheduled.journalId}:${actual.journalId}`,
+      {
+        groupId: actual.groupId,
+        description: actual.description,
+        amount: amountOf(actual.amount),
+        currency: actual.currency,
+        scheduled: true,
+      },
+    );
+  }
+}
+
 async function transactions(sweep: Sweep): Promise<void> {
   // The first sweep starts watching; history is not news.
   if (!sweep.state.since) {
@@ -569,6 +594,7 @@ async function version(sweep: Sweep): Promise<void> {
 
 const DETECTORS = [
   version,
+  scheduledPayments,
   transactions,
   budgets,
   bills,

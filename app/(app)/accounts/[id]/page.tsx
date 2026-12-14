@@ -134,7 +134,7 @@ export default async function AccountDetailPage({
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6">
       <Link
         href="/accounts"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm max-sm:min-h-9"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Accounts
@@ -184,7 +184,7 @@ export default async function AccountDetailPage({
       {a.type === 'asset' ? <LowBalanceFloor accountId={id} floor={floor} /> : null}
 
       <div
-        className={`grid min-w-0 gap-4 sm:grid-cols-2 ${hasCashflow ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}
+        className={`grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-4 ${hasCashflow ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}
       >
         <StatTile
           label={
@@ -324,8 +324,10 @@ export default async function AccountDetailPage({
                         className="hover:bg-accent/50 flex items-center justify-between gap-3 px-4 py-3"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{split.description}</p>
-                          <p className="text-muted-foreground truncate text-xs">
+                          <p className="line-clamp-2 text-sm font-medium break-words">
+                            {split.description}
+                          </p>
+                          <p className="text-muted-foreground line-clamp-2 text-xs sm:line-clamp-1">
                             {[
                               formatDate(split.date.slice(0, 10), {
                                 timezone: session.user.timezone,
@@ -409,9 +411,13 @@ function StatTile({
 }) {
   return (
     <Card className="min-w-0 overflow-hidden">
-      <CardContent className="min-w-0 p-4">
+      {/* On a phone each figure is one row, label and note left, amount right:
+          four tall cards pushed the ledger two screens down. */}
+      <CardContent className="min-w-0 p-4 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:py-3">
         <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</p>
-        <div className="mt-1.5 min-w-0">{children}</div>
+        <div className="min-w-0 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:text-right sm:mt-1.5">
+          {children}
+        </div>
         {note ? <p className="text-muted-foreground mt-1 text-xs">{note}</p> : null}
       </CardContent>
     </Card>

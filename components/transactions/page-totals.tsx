@@ -116,7 +116,7 @@ export function PageTotals({
     */
     <dl
       aria-label={label}
-      className="grid min-w-0 grid-cols-3 gap-2 sm:grid-cols-[repeat(3,minmax(0,11rem))] sm:gap-3"
+      className="max-sm:bg-card max-sm:divide-border grid min-w-0 grid-cols-3 gap-2 max-[359px]:grid-cols-1 max-[359px]:divide-x-0 max-[359px]:divide-y max-sm:gap-0 max-sm:divide-x max-sm:overflow-hidden max-sm:rounded-lg max-sm:border sm:grid-cols-[repeat(3,minmax(0,11rem))] sm:gap-3"
     >
       <Figure
         label="In"
@@ -194,7 +194,16 @@ function Figure({
   showSign?: boolean;
 }) {
   return (
-    <div className={cn('min-w-0 rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-2', TONES[tone])}>
+    <div
+      className={cn(
+        'min-w-0 rounded-lg border px-2.5 py-1.5 sm:px-3 sm:py-2',
+        TONES[tone],
+        // One strip on a phone: the figures keep their colour, the boxes go.
+        'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent',
+        // The narrowest phones cannot fit three full amounts side by side.
+        'max-[359px]:flex max-[359px]:items-center max-[359px]:justify-between max-[359px]:gap-3',
+      )}
+    >
       <dt className="text-muted-foreground flex items-center gap-1 text-[10px] font-medium tracking-wide uppercase">
         {/* Below `sm` the glyph is 16px of a 98px tile, and the word already
             says which figure this is. */}

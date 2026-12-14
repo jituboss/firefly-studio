@@ -28,7 +28,7 @@ export function WidgetCard({
         {href ? (
           <Link
             href={href}
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs max-sm:-m-2 max-sm:p-2"
           >
             View all
             <ArrowRight className="size-3" aria-hidden="true" />
@@ -146,7 +146,9 @@ export function RecentTransactions({
               className="flex items-center justify-between gap-3 py-2.5 hover:underline"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{split.description}</p>
+                <p className="line-clamp-2 text-sm font-medium break-words sm:line-clamp-1">
+                  {split.description}
+                </p>
                 <p className="text-muted-foreground truncate text-xs">
                   {formatDate(split.date.slice(0, 10), { timezone, style: 'relative' })}
                   {split.category_name ? ` · ${split.category_name}` : ''}

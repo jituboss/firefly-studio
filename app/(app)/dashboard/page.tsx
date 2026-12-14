@@ -527,7 +527,7 @@ function BudgetProgressWidget({
         <li key={item!.id}>
           <a href={`/budgets/${item!.id}`} className="block">
             <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="truncate font-medium">{item!.name}</span>
+              <span className="min-w-0 font-medium break-words sm:truncate">{item!.name}</span>
               <span className="text-muted-foreground tabular text-xs">
                 {item!.percent.toFixed(0)}%
               </span>

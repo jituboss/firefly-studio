@@ -8,6 +8,34 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.2.0] - 2026-12-14
+
+No database migration and no new settings.
+
+### Added
+
+- A payment already scheduled as a recurring transaction is no longer recorded
+  twice when it also arrives by SMS, an agent, an import or by hand. With the
+  same amount, account and payee within four days, the two are folded into the
+  scheduled entry, which keeps its history, and you are notified. An amount
+  within 20%, or an entry with attachments, links or a reconciliation, is only
+  flagged. This runs with the five-minute scheduler.
+
+### Changed
+
+- **Phones:** the transaction list starts higher (Excel import is a header icon,
+  totals are one strip, page arrows stay in the list header) and long text wraps
+  instead of being cut off.
+- Budget names are no longer squeezed by the amounts, account figures are compact
+  rows, and summary tiles leave no gap.
+- Back links and view switches are easier to tap.
+
+### Fixed
+
+- **New recurring transaction**, including **Make recurring**, showed "Something
+  went wrong" since 1.1.0.
+- Schedules read "14th" instead of "14(st/nd/rd/th)".
+
 ## [1.1.2] - 2026-12-14
 
 No database migration and no new settings.

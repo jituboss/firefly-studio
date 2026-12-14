@@ -82,6 +82,9 @@ export interface TransactionSplit {
   internal_reference: string | null;
   external_url: string | null;
   has_attachments?: boolean;
+  external_id?: string | null;
+  /** Set on what a recurring transaction generated. */
+  recurrence_id?: string | null;
 }
 
 export interface TransactionAttributes {

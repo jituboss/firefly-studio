@@ -40,7 +40,7 @@ export function TransactionList({
               className="hover:bg-accent/50 flex items-center justify-between gap-3 px-4 py-3 transition-colors"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
+                <p className="line-clamp-2 text-sm font-medium break-words sm:line-clamp-1">
                   {split.description}
                   {extra > 0 ? (
                     <span className="text-muted-foreground font-normal"> +{extra} more</span>

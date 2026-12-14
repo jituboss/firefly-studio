@@ -10,7 +10,7 @@ export default function NewAccountPage() {
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <Link
         href="/accounts"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm max-sm:min-h-9"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Accounts

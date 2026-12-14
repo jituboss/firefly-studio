@@ -208,7 +208,7 @@ export function BalanceTrend({
               aria-selected={mode === value}
               onClick={() => setMode(value)}
               className={cn(
-                'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                'rounded-md px-2.5 py-1 text-xs font-medium transition-colors max-sm:py-2',
                 mode === value
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',

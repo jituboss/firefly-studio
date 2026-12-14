@@ -157,7 +157,7 @@ export function TransactionGrid({
       */}
       {paged ? (
         <nav
-          className="flex items-center justify-between gap-2"
+          className="flex items-center justify-between gap-2 max-sm:hidden"
           aria-label="Pagination, above the list"
         >
           <PaginationSummary page={paged.page} totalPages={paged.totalPages} total={paged.total} />
@@ -331,6 +331,21 @@ export function TransactionGrid({
         onToggle={toggle}
         onToggleDay={toggleDay}
         onToggleAll={toggleAll}
+        pager={
+          paged ? (
+            <nav
+              className="flex items-center justify-between gap-2"
+              aria-label="Pagination, list header"
+            >
+              <PaginationSummary
+                page={paged.page}
+                totalPages={paged.totalPages}
+                total={paged.total}
+              />
+              <PaginationButtons page={paged.page} totalPages={paged.totalPages} />
+            </nav>
+          ) : null
+        }
       />
 
       {paged ? (

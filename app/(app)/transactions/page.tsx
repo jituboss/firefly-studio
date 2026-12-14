@@ -29,7 +29,7 @@ import { listSavedViews } from '@/server/saved-views';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowRight, FileSpreadsheet, Plus } from 'lucide-react';
+import { FileSpreadsheet, Plus } from 'lucide-react';
 import { accountFlowTotals } from '@/lib/account-flow';
 import type { Paged, Transaction, TransactionSplit } from '@/server/firefly/types';
 
@@ -334,7 +334,7 @@ export default async function TransactionsPage({
         one when given the page.
       */}
       <header className="space-y-1">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3 max-[359px]:flex-wrap">
           <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">Transactions</h1>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <HideBalancesToggle defaultHidden={preferences.hideBalances} />
@@ -353,6 +353,17 @@ export default async function TransactionsPage({
             <Button asChild variant="ghost" size="sm" className="max-lg:hidden">
               <Link href="/transactions/rapid">Rapid entry</Link>
             </Button>
+            {/* On a phone the same action is a glyph, so the list starts a whole
+                band higher; the name stays for screen readers and long-press. */}
+            <Button asChild variant="outline" size="sm" className="sm:hidden">
+              <Link
+                href="/transactions/import"
+                aria-label="Import from Excel or CSV"
+                title="Import from Excel or CSV"
+              >
+                <FileSpreadsheet className="text-income size-4" aria-hidden="true" />
+              </Link>
+            </Button>
             <Button asChild variant="outline" size="sm" className="max-sm:hidden">
               <Link href="/transactions/import">
                 <FileSpreadsheet className="text-income size-4" aria-hidden="true" />
@@ -361,24 +372,6 @@ export default async function TransactionsPage({
             </Button>
           </div>
         </div>
-        {/* On a phone the header has no room for a labelled button, and the
-            bottom bar's + is for one entry at a time — so the import gets a
-            strip of its own, full width and a thumb's reach from the title. */}
-        <Link
-          href="/transactions/import"
-          className="border-income/30 bg-income-muted/40 hover:bg-income-muted/70 focus-visible:ring-ring flex items-center gap-3 rounded-lg border px-3 py-2.5 focus-visible:ring-2 focus-visible:outline-none sm:hidden"
-        >
-          <span className="bg-income-muted text-income flex size-9 shrink-0 items-center justify-center rounded-lg">
-            <FileSpreadsheet className="size-5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">Import from Excel or CSV</span>
-            <span className="text-muted-foreground block text-xs">
-              Bring in many transactions at once
-            </span>
-          </span>
-          <ArrowRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-        </Link>
         {/*
           The page number is no longer here. It is on the pager directly above
           the table and on the one below it, which is where someone who wants to

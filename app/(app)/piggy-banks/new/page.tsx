@@ -23,7 +23,7 @@ export default async function NewPiggyBankPage() {
     <div className="mx-auto w-full max-w-2xl min-w-0 space-y-6">
       <Link
         href="/piggy-banks"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm max-sm:min-h-9"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         Piggy banks

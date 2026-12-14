@@ -137,7 +137,21 @@ export const CATALOG = {
     action: 'Check',
     render: (d) => ({
       title: `Possible duplicate: ${s(d, 'description', 'two similar transactions')}`,
-      detail: `${money(d)} appears twice within two days`,
+      detail: d.scheduled
+        ? `${money(d)} looks like a payment your recurring transaction already added`
+        : `${money(d)} appears twice within two days`,
+    }),
+    target: transaction,
+  },
+  'transaction.matched': {
+    category: 'transactions',
+    severity: 'info',
+    label: 'Scheduled payment matched',
+    defaults: inbox,
+    action: 'View',
+    render: (d) => ({
+      title: `Matched to your scheduled payment: ${s(d, 'description', 'a payment')}`,
+      detail: `${money(d)} is recorded once`,
     }),
     target: transaction,
   },

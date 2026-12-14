@@ -8,6 +8,7 @@ import { getRecurrences } from '@/server/firefly/queries';
 import { formatDate } from '@/lib/date';
 import { Amount } from '@/components/ui/amount';
 import { Button } from '@/components/ui/button';
+import { tidySchedule } from '@/lib/schedule-text';
 import { Card, CardContent } from '@/components/ui/card';
 
 export const metadata: Metadata = { title: 'Recurring' };
@@ -148,7 +149,9 @@ export default async function RecurringPage() {
                         </div>
                         <p className="text-muted-foreground mt-0.5 truncate text-xs">
                           {/* Firefly writes this sentence itself. */}
-                          {repetition?.description ?? 'No schedule'}
+                          {repetition?.description
+                            ? tidySchedule(repetition.description)
+                            : 'No schedule'}
                           {a.nr_of_repetitions
                             ? ` · ${a.nr_of_repetitions} times`
                             : a.repeat_until
