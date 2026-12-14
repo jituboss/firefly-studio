@@ -18,7 +18,7 @@ beforeAll(() => {
   process.env.AUTH_SECRET = Buffer.alloc(32, 2).toString('base64');
   process.env.DATABASE_URL = 'postgresql://u:p@localhost:5432/db';
   resetEnvCache();
-  server.listen({ onUnhandledRequest: 'error' });
+  server.listen({ onUnhandledFrame: 'error' });
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

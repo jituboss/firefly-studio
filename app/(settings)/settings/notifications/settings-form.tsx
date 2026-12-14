@@ -52,7 +52,7 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
 function Save() {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending} className="w-full sm:w-auto">
       Save
     </Button>
   );
@@ -96,40 +96,51 @@ export function NotificationSettingsForm({
       <input type="hidden" name="channels" value={channels.map(([id]) => id).join(',')} />
       {groups.map((group) => (
         <Card key={group.label}>
-          <CardContent className="p-5">
-            <fieldset className="space-y-1">
-              <legend className="mb-2 text-sm font-medium">{group.label}</legend>
+          <CardContent className="p-4 sm:p-5">
+            <fieldset>
+              <legend className="sr-only">{group.label}</legend>
+              {/* Channels are columns, so every box lines up on any width. */}
+              <div aria-hidden="true" className="flex items-end border-b pb-2">
+                <span className="flex-1 text-sm font-medium">{group.label}</span>
+                {channels.map(([channel, label]) => (
+                  <span key={channel} className="text-muted-foreground w-14 text-center text-xs">
+                    {label}
+                  </span>
+                ))}
+              </div>
               <ul className="divide-border divide-y">
                 {group.rows.map((row) => {
                   const param = PARAMS[row.kind];
                   return (
-                    <li key={row.kind} className="flex flex-wrap items-center gap-3 py-2.5">
+                    <li key={row.kind} className="flex items-center py-1">
                       <input type="hidden" name={`present:${row.kind}`} value="1" />
-                      <div className="min-w-[14rem] flex-1">
+                      <div className="min-w-0 flex-1 py-1.5 pr-2">
                         <p className="text-sm">{row.label}</p>
                         {param ? (
-                          <label className="text-muted-foreground mt-1 flex items-center gap-2 text-xs">
+                          <label className="text-muted-foreground mt-1 flex flex-wrap items-center gap-2 text-xs">
                             {param.label}
                             <Input
                               name={param.name}
                               inputMode="decimal"
-                              className="h-8 w-28"
+                              className="h-9 w-24"
                               defaultValue={String(row.params[param.key] ?? param.fallback)}
                             />
                           </label>
                         ) : null}
                       </div>
                       {channels.map(([channel, label]) => (
-                        <label key={channel} className="flex items-center gap-1.5 text-xs">
+                        <label
+                          key={channel}
+                          className="flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center"
+                        >
                           <input
                             type="checkbox"
                             name={`${channel}:${row.kind}`}
                             defaultChecked={row[channel]}
                             disabled={row.locked && channel === 'inApp'}
-                            className="accent-primary size-4"
+                            className="accent-primary size-5"
                             aria-label={`${row.label}: ${label}`}
                           />
-                          {label}
                         </label>
                       ))}
                     </li>
@@ -173,9 +184,12 @@ export function NotificationSettingsForm({
         </CardContent>
       </Card>
 
-      {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
-      {state.notice ? <FormMessage tone="notice">{state.notice}</FormMessage> : null}
-      <Save />
+      {/* Within reach at the end of a long form, clear of the phone's tab bar. */}
+      <div className="bg-background sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 border-t py-3 sm:bottom-0">
+        {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
+        {state.notice ? <FormMessage tone="notice">{state.notice}</FormMessage> : null}
+        <Save />
+      </div>
     </form>
   );
 }

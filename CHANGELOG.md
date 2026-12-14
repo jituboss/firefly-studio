@@ -8,6 +8,27 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.1.1] - 2026-12-14
+
+No database migration and no new settings.
+
+### Changed
+
+- **Notifications page:** filters answer at once, opening an item no longer
+  reloads the app, and rows are more compact with larger tap targets. On a touch
+  screen, swipe right to mark read or unread, left to archive or restore.
+- Notification settings line "In app", "Push" and "Email" up in columns, with
+  Save kept within reach.
+- Year in review shows two tiles to a row on a phone.
+- Updated dependencies, including Node 24.24.0 in the image.
+
+### Fixed
+
+- The unread count could stay stale after marking notifications read, until the
+  next page change.
+- A failed passkey setup always blamed HTTPS. It now says why, for example that
+  the device already has the passkey.
+
 ## [1.1.0] - 2026-12-14
 
 **This release migrates the database.** Back up before upgrading

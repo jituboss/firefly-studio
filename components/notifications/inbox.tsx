@@ -7,9 +7,11 @@ import { Bell, Check } from 'lucide-react';
 import { updateNotificationsAction } from '@/server/notifications/actions';
 import { Button } from '@/components/ui/button';
 import { Popover } from '@/components/ui/popover';
-import type { NotificationView } from '@/lib/notifications/view';
+import type { OpenableNotification } from '@/lib/notifications/filter';
+import { UNREAD_EVENT } from '@/lib/notifications/unread-event';
 import { cn } from '@/lib/utils';
 import { NotificationIcon, relativeTime } from './item';
+import { OpenLink } from './open-link';
 
 export function NotificationBadge({ count }: { count: number }) {
   if (count === 0) return null;
@@ -24,14 +26,28 @@ export function NotificationInbox({
   items,
   unread,
 }: {
-  items: NotificationView[];
+  items: OpenableNotification[];
   unread: number;
 }) {
   const router = useRouter();
-  const [pending, startTransition] = React.useTransition();
+  const [, startTransition] = React.useTransition();
   const [read, setRead] = React.useOptimistic<Set<string>, string>(new Set(), (set, id) =>
     new Set(set).add(id),
   );
+  /*
+   * Shown from the tap, not from the server's reply: the refresh that follows an
+   * action can sit unapplied until the next navigation.
+   */
+  const [allRead, setAllRead] = React.useOptimistic(false);
+  const [told, setTold] = React.useState<number | null>(null);
+  // A fresh figure from the server outranks what the page last said.
+  React.useEffect(() => setTold(null), [unread]);
+  React.useEffect(() => {
+    const hear = (event: Event) => setTold((event as CustomEvent<number>).detail);
+    window.addEventListener(UNREAD_EVENT, hear);
+    return () => window.removeEventListener(UNREAD_EVENT, hear);
+  }, []);
+  const count = allRead ? 0 : Math.max(0, (told ?? unread) - read.size);
   const [now, setNow] = React.useState<number | null>(null);
 
   React.useEffect(() => {
@@ -56,8 +72,14 @@ export function NotificationInbox({
       setAppBadge?: (n: number) => Promise<void>;
       clearAppBadge?: () => Promise<void>;
     };
-    void (unread > 0 ? badge.setAppBadge?.(unread) : badge.clearAppBadge?.());
-  }, [unread]);
+    void (count > 0 ? badge.setAppBadge?.(count) : badge.clearAppBadge?.());
+  }, [count]);
+
+  const markAll = () =>
+    startTransition(async () => {
+      setAllRead(true);
+      await updateNotificationsAction('all', 'read');
+    });
 
   const markRead = (id: string) =>
     startTransition(async () => {
@@ -75,10 +97,10 @@ export function NotificationInbox({
           variant="ghost"
           size="icon"
           className="relative"
-          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
         >
           <Bell className="size-5" aria-hidden="true" />
-          <NotificationBadge count={unread} />
+          <NotificationBadge count={count} />
         </Button>
       )}
     >
@@ -86,14 +108,8 @@ export function NotificationInbox({
         <div className="w-80 max-w-[calc(100vw-2rem)] p-1">
           <div className="flex items-center justify-between px-3 py-2">
             <span className="text-sm font-medium">Notifications</span>
-            {unread > 0 ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs"
-                disabled={pending}
-                onClick={() => startTransition(() => updateNotificationsAction('all', 'read'))}
-              >
+            {count > 0 ? (
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={markAll}>
                 Mark all read
               </Button>
             ) : null}
@@ -106,17 +122,20 @@ export function NotificationInbox({
           ) : (
             <ul className="max-h-80 overflow-y-auto">
               {items.map((item) => {
-                const isRead = item.read || read.has(item.id);
+                const isRead = allRead || item.read || read.has(item.id);
                 return (
                   <li
                     key={item.id}
                     className="hover:bg-accent/50 flex items-start gap-2 rounded-md p-2"
                   >
                     <NotificationIcon item={item} />
-                    {/* A plain anchor: opening marks it read and must not be prefetched. */}
-                    <a
-                      href={`/notifications/${item.id}/open`}
-                      onClick={close}
+                    <OpenLink
+                      id={item.id}
+                      direct={item.direct}
+                      onOpen={() => {
+                        if (!isRead) markRead(item.id);
+                        close();
+                      }}
                       className="focus-visible:ring-ring min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
                     >
                       <span className={cn('block text-sm', !isRead && 'font-semibold')}>
@@ -127,12 +146,12 @@ export function NotificationInbox({
                         {now ? relativeTime(item.createdAt, now) : ''}
                         {item.resolved ? ' · Resolved' : ''}
                       </span>
-                    </a>
+                    </OpenLink>
                     {!isRead ? (
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-6"
+                        className="size-8"
                         aria-label={`Mark as read: ${item.title}`}
                         onClick={() => markRead(item.id)}
                       >

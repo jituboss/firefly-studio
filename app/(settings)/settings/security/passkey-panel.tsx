@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { FormMessage } from '@/components/auth/form-shell';
+import { passkeyFailure } from '@/lib/passkey-error';
 
 export function PasskeyPanel({
   keys,
@@ -33,8 +34,8 @@ export function PasskeyPanel({
       let response;
       try {
         response = await startRegistration({ optionsJSON: start.options });
-      } catch {
-        setError('No passkey was created. Passkeys need HTTPS and a device that offers one.');
+      } catch (cause) {
+        setError(passkeyFailure(cause, start.options.rp.id, window.isSecureContext));
         return;
       }
       const result = await finishPasskeyAction(response, name);

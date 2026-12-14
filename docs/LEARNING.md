@@ -5,6 +5,17 @@
 > Together they should let a different AI assistant (Gemini, ChatGPT, a different Claude
 > session, a human) pick this project up with no other context.
 
+## 1.1.1 (2026-12-14)
+
+- **A server action's refresh can stall.** After `revalidatePath('/', 'layout')`
+  the reply arrives, but React sometimes leaves it unapplied until the next
+  navigation (Next 15.5, root cause not found). Show the result optimistically;
+  do not rely on the refresh for anything a person is watching.
+- **Behind Cloudflare Tunnel and Nginx Proxy Manager** the last
+  `X-Forwarded-For` hop is the tunnel. Fix it in the proxy
+  (`set_real_ip_from` plus `real_ip_header CF-Connecting-IP`), not by trusting
+  an earlier hop.
+
 ## 1.1.0 (2026-12-14)
 
 Verified against a live Firefly III 6.7.15; none of it is in the API spec.

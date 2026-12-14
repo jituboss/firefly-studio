@@ -51,7 +51,7 @@ differently per operating system, so the only baselines are Linux ones:
 ```bash
 docker run --rm --add-host=host.docker.internal:host-gateway -v "$PWD:/work" -w /work \
   -e E2E_BASE_URL=http://host.docker.internal:3000 \
-  mcr.microsoft.com/playwright:v1.65.2-noble \
+  mcr.microsoft.com/playwright:v1.66.0-noble \
   node node_modules/@playwright/test/cli.js test --project=visual
 ```
 

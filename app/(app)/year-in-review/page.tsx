@@ -116,13 +116,16 @@ export default async function YearInReviewPage({
         </p>
       ) : (
         <>
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {highlights.map((item) => (
               <li key={item.label}>
                 <Card className="h-full">
                   <CardContent className="space-y-1 p-4">
                     <p className="text-muted-foreground text-xs">{item.label}</p>
-                    <p data-slot="amount" className="text-lg font-semibold break-words">
+                    <p
+                      data-slot="amount"
+                      className="text-base font-semibold break-words sm:text-lg"
+                    >
                       {item.value}
                     </p>
                   </CardContent>
