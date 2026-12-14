@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
+import { NumberLocaleProvider } from '@/components/ui/money-text';
 import { appVersion } from '@/server/version';
 import { getSession } from '@/server/auth/session';
 import { listConnections } from '@/server/connections';
 import { refreshStaleConnectionsInBackground } from '@/server/connections/health';
-import { listUnreadNotifications } from '@/server/notifications';
+import { bellData } from '@/server/notifications/inbox';
 import { getTourState } from '@/server/dashboard';
 import { mobileNavProps } from '@/server/mobile-nav';
 
@@ -27,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const [connections, notifications, tour] = await Promise.all([
     listConnections(session.user.id),
-    listUnreadNotifications(session.user.id),
+    bellData(session.user.id),
     getTourState(session.user.id),
   ]);
 
@@ -43,22 +44,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   refreshStaleConnectionsInBackground(session.user.id);
 
   return (
-    <AppShell
-      userName={session.user.displayName ?? session.user.email}
-      connections={connections.map((entry) => ({
-        id: entry.id,
-        label: entry.label,
-        status: entry.status,
-        isDefault: entry.isDefault,
-      }))}
-      notifications={notifications}
-      version={appVersion()}
-      isDemo={session.user.isDemo}
-      isAdmin={session.user.role === 'admin'}
-      tour={tour}
-      mobileNav={await mobileNavProps(session.user, connections)}
-    >
-      {children}
-    </AppShell>
+    <NumberLocaleProvider locale={session.user.locale}>
+      <AppShell
+        userName={session.user.displayName ?? session.user.email}
+        connections={connections.map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          status: entry.status,
+          isDefault: entry.isDefault,
+        }))}
+        notifications={notifications.items}
+        unread={notifications.unread}
+        version={appVersion()}
+        isDemo={session.user.isDemo}
+        isAdmin={session.user.role === 'admin'}
+        tour={tour}
+        mobileNav={await mobileNavProps(session.user, connections)}
+      >
+        {children}
+      </AppShell>
+    </NumberLocaleProvider>
   );
 }

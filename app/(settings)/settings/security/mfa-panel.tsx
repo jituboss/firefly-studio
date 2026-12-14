@@ -222,6 +222,16 @@ export function MfaPanel({
         Add a code from an authenticator app to your sign-in. You will get recovery codes for if you
         lose the device.
       </p>
+      <div className="max-w-xs space-y-1.5">
+        <Label htmlFor="mfa-on-password">Your password</Label>
+        <Input
+          id="mfa-on-password"
+          name="password"
+          type="password"
+          required
+          autoComplete="current-password"
+        />
+      </div>
       <Submit variant="outline">
         <KeyRound className="size-4" aria-hidden="true" />
         Set up two-factor

@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
+import { NumberLocaleProvider } from '@/components/ui/money-text';
 import { appVersion } from '@/server/version';
 import { SettingsTabs } from './settings/tabs';
 import { getSession } from '@/server/auth/session';
 import { listConnections } from '@/server/connections';
-import { listUnreadNotifications } from '@/server/notifications';
+import { bellData } from '@/server/notifications/inbox';
 import { mobileNavProps } from '@/server/mobile-nav';
 
 /**
@@ -26,32 +27,35 @@ export default async function SettingsLayout({ children }: { children: React.Rea
 
   const [connections, notifications] = await Promise.all([
     listConnections(session.user.id),
-    listUnreadNotifications(session.user.id),
+    bellData(session.user.id),
   ]);
 
   return (
-    <AppShell
-      userName={session.user.displayName ?? session.user.email}
-      connections={connections.map((entry) => ({
-        id: entry.id,
-        label: entry.label,
-        status: entry.status,
-        isDefault: entry.isDefault,
-      }))}
-      notifications={notifications}
-      mobileNav={await mobileNavProps(session.user, connections)}
-      version={appVersion()}
-      isDemo={session.user.isDemo}
-      isAdmin={session.user.role === 'admin'}
-    >
-      {/* The tab bar belongs to the whole section, so it lives here rather than
+    <NumberLocaleProvider locale={session.user.locale}>
+      <AppShell
+        userName={session.user.displayName ?? session.user.email}
+        connections={connections.map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          status: entry.status,
+          isDefault: entry.isDefault,
+        }))}
+        notifications={notifications.items}
+        unread={notifications.unread}
+        mobileNav={await mobileNavProps(session.user, connections)}
+        version={appVersion()}
+        isDemo={session.user.isDemo}
+        isAdmin={session.user.role === 'admin'}
+      >
+        {/* The tab bar belongs to the whole section, so it lives here rather than
           being repeated on each page. Its container matches the `max-w-3xl`
           every settings page uses, so the tabs line up with the content under
           them. */}
-      <div className="mx-auto w-full max-w-3xl">
-        <SettingsTabs />
-      </div>
-      {children}
-    </AppShell>
+        <div className="mx-auto w-full max-w-3xl">
+          <SettingsTabs />
+        </div>
+        {children}
+      </AppShell>
+    </NumberLocaleProvider>
   );
 }

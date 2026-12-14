@@ -1,6 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { Button } from '@/components/ui/button';
+import { arrange } from '@/lib/account-appearance';
+import { arrangeAccountsAction } from '@/server/account-appearance-actions';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -24,6 +27,8 @@ import { formatDate } from '@/lib/date';
 import type { AccountBucket, MoneyKind } from '@/lib/account-summary';
 
 export interface AccountRow {
+  /** E4-09 — the person's own colour for this account. */
+  colour?: string;
   id: string;
   name: string;
   bucket: AccountBucket;
@@ -76,11 +81,13 @@ const VIEW_COPY: Record<
 };
 
 export function AccountBrowser({
+  order,
   rows,
   view,
   timezone,
   locale,
 }: {
+  order: string[];
   rows: AccountRow[];
   view: View;
   timezone: string;
@@ -204,7 +211,7 @@ export function AccountBrowser({
           </CardContent>
         </Card>
       ) : view === 'money' ? (
-        <MoneyView rows={visible} timezone={timezone} locale={locale} />
+        <MoneyView rows={visible} timezone={timezone} locale={locale} order={order} />
       ) : (
         <RankedView rows={visible} view={view} timezone={timezone} locale={locale} />
       )}
@@ -216,17 +223,37 @@ function MoneyView({
   rows,
   timezone,
   locale,
+  order,
 }: {
   rows: AccountRow[];
   timezone: string;
   locale: string;
+  order: string[];
 }) {
+  const [arranging, setArranging] = React.useState(false);
+  const [pending, startTransition] = React.useTransition();
+
   return (
     <div className="min-w-0 space-y-5">
+      <div className="flex justify-end">
+        <Button variant="ghost" size="sm" onClick={() => setArranging(!arranging)}>
+          {arranging ? 'Done arranging' : 'Arrange'}
+        </Button>
+      </div>
       {MONEY_SECTIONS.map((section) => {
-        const items = rows
-          .filter((row) => row.kind === section.kind)
-          .sort((a, b) => toDecimal(b.balance).abs().comparedTo(toDecimal(a.balance).abs()));
+        // Largest first, then whatever the person has arranged by hand.
+        const items = arrange(
+          rows
+            .filter((row) => row.kind === section.kind)
+            .sort((a, b) => toDecimal(b.balance).abs().comparedTo(toDecimal(a.balance).abs())),
+          order,
+        );
+        const move = (index: number, by: number) => {
+          const ids = items.map((row) => row.id);
+          const [id] = ids.splice(index, 1);
+          ids.splice(index + by, 0, id!);
+          startTransition(() => arrangeAccountsAction(ids));
+        };
         if (items.length === 0) return null;
 
         return (
@@ -236,7 +263,39 @@ function MoneyView({
               <h2 className="text-sm font-semibold">{section.label}</h2>
               <span className="text-muted-foreground text-xs">{items.length}</span>
             </div>
-            <AccountList rows={items} timezone={timezone} locale={locale} />
+            {arranging ? (
+              <Card>
+                <CardContent className="p-0">
+                  <ul className="divide-border divide-y">
+                    {items.map((row, index) => (
+                      <li key={row.id} className="flex items-center gap-2 px-4 py-2">
+                        <span className="min-w-0 flex-1 truncate text-sm">{row.name}</span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={pending || index === 0}
+                          aria-label={`Move ${row.name} up`}
+                          onClick={() => move(index, -1)}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={pending || index === items.length - 1}
+                          aria-label={`Move ${row.name} down`}
+                          onClick={() => move(index, 1)}
+                        >
+                          ↓
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            ) : (
+              <AccountList rows={items} timezone={timezone} locale={locale} />
+            )}
           </section>
         );
       })}
@@ -303,6 +362,13 @@ function AccountList({
 
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
+                    {row.colour ? (
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: row.colour }}
+                      />
+                    ) : null}
                     <span className="truncate text-sm font-medium">{row.name}</span>
                     {!row.active ? <Badge variant="secondary">Archived</Badge> : null}
                     {row.active && !row.countsTowardNetWorth ? (

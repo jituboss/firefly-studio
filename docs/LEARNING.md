@@ -5,6 +5,25 @@
 > Together they should let a different AI assistant (Gemini, ChatGPT, a different Claude
 > session, a human) pick this project up with no other context.
 
+## 1.1.0 (2026-12-14)
+
+Verified against a live Firefly III 6.7.15; none of it is in the API spec.
+
+- **Budget limits need `start < end`.** Asking for a single day is a 422. Query a
+  day either side and filter. A fail-soft read had hidden this: every budget
+  detector was silently doing nothing.
+- **Webhooks:** off by default (`allow_webhooks` is a database setting; the
+  `ALLOW_WEBHOOKS` variable only seeds it). Firefly makes the secret and ignores
+  any you send. The `Signature` header is `t=<seconds>,v1=<hex>`, HMAC-SHA3-256 of
+  `<t>.<raw body>`. Delivery happens as the transaction is stored.
+- **Two names for signing in.** Password sign-in records `auth.login`, the
+  two-factor step `auth.signed_in`. Anything watching the audit trail needs both;
+  the new-sign-in alert watched one and only worked for two-factor users.
+- **A suggestion under a combobox is unclickable:** focus opens the list over it.
+  Only a browser run showed it.
+- Account ids repeat across Firefly instances; key per-account preferences by
+  connection.
+
 ## 1.0.0 (2026-12-13)
 
 Read this before the older sections below, which describe `v0.12.0`.

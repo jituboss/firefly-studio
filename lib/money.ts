@@ -1,4 +1,7 @@
 import Decimal from 'decimal.js';
+import { formatNumber, type FormatMoneyOptions } from '@/lib/money-format';
+
+export type { FormatMoneyOptions };
 
 /**
  * E21-10 — the money layer.
@@ -63,47 +66,13 @@ export function percentOf(part: MoneyInput, whole: MoneyInput, clamp = false): D
 export const toApiString = (value: MoneyInput, decimalPlaces = 2): string =>
   toDecimal(value).toFixed(decimalPlaces);
 
-export interface FormatMoneyOptions {
-  /** ISO 4217 code, e.g. 'EUR'. */
-  currency?: string;
-  locale?: string;
-  /** Firefly currencies carry their own decimal_places; honour it. */
-  decimalPlaces?: number;
-  /** Render 1 234,56 instead of € 1 234,56. */
-  hideSymbol?: boolean;
-  /** Always render an explicit + for positive values (deltas). */
-  signDisplay?: 'auto' | 'always' | 'never' | 'exceptZero';
-  /** 1.2k instead of 1 234,56 — for dense chart axes only. */
-  compact?: boolean;
-}
-
 /**
  * Format for display. This is the ONLY place a Decimal becomes a Number, and it
  * happens at the very last step, after all arithmetic is complete, purely so
  * Intl.NumberFormat can do locale-aware grouping and symbol placement.
  */
 export function formatMoney(value: MoneyInput, options: FormatMoneyOptions = {}): string {
-  const {
-    currency,
-    locale = 'en-US',
-    decimalPlaces = 2,
-    hideSymbol = false,
-    signDisplay = 'auto',
-    compact = false,
-  } = options;
-
-  const decimal = toDecimal(value);
-
-  const formatter = new Intl.NumberFormat(locale, {
-    style: currency && !hideSymbol ? 'currency' : 'decimal',
-    currency: currency && !hideSymbol ? currency : undefined,
-    minimumFractionDigits: compact ? 0 : decimalPlaces,
-    maximumFractionDigits: compact ? 1 : decimalPlaces,
-    signDisplay,
-    notation: compact ? 'compact' : 'standard',
-  });
-
-  return formatter.format(decimal.toNumber());
+  return formatNumber(toDecimal(value).toNumber(), options);
 }
 
 /** Screen-reader text for an amount — never rely on colour alone (E21-02). */

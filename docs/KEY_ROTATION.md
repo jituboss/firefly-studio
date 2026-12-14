@@ -1,6 +1,6 @@
 # Rotating `APP_ENCRYPTION_KEY`
 
-The key encrypts Firefly tokens, two-factor secrets, managed Firefly passwords,
+The key encrypts Firefly tokens, two-factor secrets, webhook secrets, managed Firefly passwords,
 Capture message text and AI provider keys. Rotate it if it may have leaked, or
 on your own schedule. Nobody has to reconnect.
 

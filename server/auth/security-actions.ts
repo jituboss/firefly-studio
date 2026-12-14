@@ -12,7 +12,9 @@ import {
   elevateSession,
   revokeAllSessions,
 } from '@/server/auth/session';
-import { verifyPassword } from '@/server/auth/password';
+import { hashPassword, scorePassword, verifyPassword } from '@/server/auth/password';
+import { breachMessage, checkPasswordBreached } from '@/server/auth/breach';
+import { revokeTokens } from '@/server/auth/tokens';
 import { revokeOtherSessions, revokeSession } from '@/server/auth/security';
 import { listConnections } from '@/server/connections';
 import { purgeConnectionNamespace } from '@/server/firefly/cache';
@@ -204,4 +206,47 @@ export async function elevateSessionAction(
   revalidatePath('/settings/danger');
   revalidatePath('/settings/security');
   return { ok: true };
+}
+
+/**
+ * Change the password while signed in. Every other session and any pending reset
+ * link goes with the old password: whoever might know it loses their foothold.
+ */
+export async function changePasswordAction(
+  _prev: SecurityState,
+  formData: FormData,
+): Promise<SecurityState> {
+  const refusal = await demoRefusal('changeCredentials');
+  if (refusal) return { error: refusal };
+  const session = await requireSession();
+
+  const current = String(formData.get('current') ?? '');
+  const next = String(formData.get('password') ?? '');
+  if (next !== String(formData.get('confirm') ?? '')) {
+    return { error: 'The new passwords do not match.' };
+  }
+  const { problems } = scorePassword(next);
+  if (problems.length > 0) return { error: problems.join(' ') };
+
+  const limit = await consumeRateLimit(`reauth:${session.user.id}`, 5, 15 * 60_000);
+  if (!limit.allowed) return { error: 'Too many attempts. Wait a few minutes and try again.' };
+  const digest = session.user.passwordHash;
+  if (!digest || !(await verifyPassword(digest, current))) {
+    return { error: 'Your current password is not correct.' };
+  }
+  const breach = await checkPasswordBreached(next);
+  if (breach.breached) return { error: breachMessage(breach.count) };
+
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(next), updatedAt: new Date() })
+    .where(eq(users.id, session.user.id));
+  await revokeOtherSessions(session.user.id, session.sessionId);
+  await revokeTokens(session.user.id, 'reset_password');
+
+  const meta = await requestMeta();
+  await recordAudit({ userId: session.user.id, action: 'auth.password.changed', ...meta });
+
+  revalidatePath('/settings/security');
+  return { notice: 'Password changed. Other devices have been signed out.' };
 }

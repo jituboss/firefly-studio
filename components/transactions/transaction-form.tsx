@@ -15,6 +15,7 @@ import { CurrencyInput } from '@/components/ui/currency-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
+import { CategorySuggestion } from '@/components/transactions/category-suggestion';
 import { AccountPicker } from '@/components/transactions/account-picker';
 import { FormMessage } from '@/components/auth/form-shell';
 import { Amount } from '@/components/ui/amount';
@@ -289,7 +290,15 @@ export function TransactionForm({
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label htmlFor={`cat-${index}`}>Category</Label>
+                <div className="flex items-baseline justify-between gap-2">
+                  <Label htmlFor={`cat-${index}`}>Category</Label>
+                  {type === 'withdrawal' && !split.category_name ? (
+                    <CategorySuggestion
+                      payee={split.destination_name}
+                      onPick={(category_name) => patch(index, { category_name })}
+                    />
+                  ) : null}
+                </div>
                 <Combobox
                   id={`cat-${index}`}
                   endpoint="categories"

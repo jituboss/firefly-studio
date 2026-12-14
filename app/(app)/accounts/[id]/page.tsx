@@ -31,6 +31,10 @@ import { DateRangePicker } from '@/components/date-range-picker';
 import { HideBalancesToggle } from '@/components/hide-balances';
 import { BalanceTrend } from '@/components/charts/balance-trend';
 import { AccountForm } from '../account-form';
+import { getAccountAppearance } from '@/server/account-appearance';
+import { AccountColourPicker } from '@/components/account-colour-picker';
+import { LowBalanceFloor } from '@/components/notifications/low-balance';
+import { preferencesFor, resolvePreference } from '@/server/notifications/service';
 import { DeleteAccountButton } from './delete-button';
 import { AmortisationPanel } from './amortisation';
 import { Tabs } from '@/components/ui/tabs';
@@ -64,6 +68,9 @@ export default async function AccountDetailPage({
   }
 
   const a = account.attributes;
+  const appearance = await getAccountAppearance(session.user.id, connection.id);
+  const alerts = resolvePreference('account.low_balance', await preferencesFor(session.user.id));
+  const floor = (alerts.params.floors as Record<string, string> | undefined)?.[id] ?? '';
   const bucket = accountBucket(a.type);
   // The insight endpoints only answer for asset and liability accounts; asking
   // for a merchant's "money in" would return an empty array and render a pair
@@ -171,6 +178,10 @@ export default async function AccountDetailPage({
           <DateRangePicker label={range.label} />
         </div>
       </header>
+
+      <AccountColourPicker accountId={id} colour={appearance.colours[id]} />
+
+      {a.type === 'asset' ? <LowBalanceFloor accountId={id} floor={floor} /> : null}
 
       <div
         className={`grid min-w-0 gap-4 sm:grid-cols-2 ${hasCashflow ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}

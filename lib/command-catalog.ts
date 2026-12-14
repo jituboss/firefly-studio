@@ -135,7 +135,28 @@ export const COMMANDS: readonly CommandEntry[] = [
     group: 'Pages',
     keywords: 'ai assistant api token mcp connect bot automation',
   },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    href: '/notifications',
+    group: 'Pages',
+    keywords: 'alerts inbox bell',
+  },
   { id: 'tags', label: 'Tags', href: '/tags', group: 'Pages' },
+  {
+    id: 'tag-map',
+    label: 'Tag map',
+    href: '/tags/map',
+    group: 'Pages',
+    keywords: 'location places',
+  },
+  {
+    id: 'year-in-review',
+    label: 'Year in review',
+    href: '/year-in-review',
+    group: 'Pages',
+    keywords: 'annual summary wrapped',
+  },
   { id: 'currencies', label: 'Currencies', href: '/currencies', group: 'Pages', keywords: 'money' },
   {
     id: 'exchange-rates',
@@ -166,6 +187,13 @@ export const COMMANDS: readonly CommandEntry[] = [
     href: '/transactions/import',
     group: 'Create',
     keywords: 'upload xlsx excel spreadsheet csv bulk',
+  },
+  {
+    id: 'rapid-entry',
+    label: 'Rapid entry',
+    href: '/transactions/rapid',
+    group: 'Create',
+    keywords: 'quick keyboard offline expense',
   },
   {
     id: 'new-account',

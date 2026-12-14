@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readTextCapped } from '@/lib/read-body';
 import { receive } from '@/server/ingest/receive';
 
 /**
@@ -15,8 +16,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const rawBody = await request.text();
-  if (rawBody.length > 20_000) {
+  const rawBody = await readTextCapped(request, 80_000);
+  if (rawBody === null || rawBody.length > 20_000) {
     return NextResponse.json({ success: false, message: 'Message too large.' }, { status: 413 });
   }
   const result = await receive({

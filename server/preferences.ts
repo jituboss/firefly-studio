@@ -32,6 +32,7 @@ export const getPreferences = cache(async (): Promise<AppPreferences> => {
       defaultLandingPage: userPreferences.defaultLandingPage,
       hideBalances: userPreferences.hideBalances,
       reducedMotion: userPreferences.reducedMotion,
+      highContrast: userPreferences.highContrast,
     })
     .from(userPreferences)
     .where(eq(userPreferences.userId, session.user.id))
@@ -46,6 +47,7 @@ export const getPreferences = cache(async (): Promise<AppPreferences> => {
     defaultLandingPage: row.defaultLandingPage,
     hideBalances: row.hideBalances,
     reducedMotion: row.reducedMotion,
+    highContrast: row.highContrast,
   };
 });
 
@@ -60,6 +62,7 @@ export async function savePreferences(userId: string, preferences: AppPreference
       defaultLandingPage: preferences.defaultLandingPage,
       hideBalances: preferences.hideBalances,
       reducedMotion: preferences.reducedMotion,
+      highContrast: preferences.highContrast,
     })
     .onConflictDoUpdate({
       target: userPreferences.userId,
@@ -69,6 +72,7 @@ export async function savePreferences(userId: string, preferences: AppPreference
         defaultLandingPage: preferences.defaultLandingPage,
         hideBalances: preferences.hideBalances,
         reducedMotion: preferences.reducedMotion,
+        highContrast: preferences.highContrast,
         updatedAt: new Date(),
       },
     });

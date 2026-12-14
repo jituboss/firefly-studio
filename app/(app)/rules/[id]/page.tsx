@@ -21,6 +21,10 @@ import { RuleBuilder } from '../rule-builder';
 import { DeleteRuleButton, RunPanel } from './run-panel';
 import { Tabs } from '@/components/ui/tabs';
 
+import { duplicateRuleAction } from '@/server/firefly/rule-json-actions';
+import { ruleToJson } from '@/lib/rule-json';
+import { Button } from '@/components/ui/button';
+
 export const metadata: Metadata = { title: 'Rule' };
 
 export default async function RuleDetailPage({
@@ -161,6 +165,23 @@ export default async function RuleDetailPage({
           </div>
         </CardContent>
       </Card>
+
+      <div className="flex flex-wrap gap-2">
+        <form action={duplicateRuleAction}>
+          <input type="hidden" name="id" value={id} />
+          <Button type="submit" variant="outline" size="sm">
+            Duplicate
+          </Button>
+        </form>
+        <Button asChild variant="outline" size="sm">
+          <a
+            href={`data:application/json;charset=utf-8,${encodeURIComponent(ruleToJson(a))}`}
+            download={`rule-${id}.json`}
+          >
+            Export JSON
+          </a>
+        </Button>
+      </div>
 
       <Tabs
         label="Rule sections"

@@ -21,6 +21,8 @@ interface Target {
   owner: PgColumn;
   columns: [ciphertext: string, nonce: string, authTag: string];
   context: (owner: string) => string;
+  /** The key-version column, when it is not `keyVersion`. */
+  version?: string;
 }
 
 const {
@@ -29,6 +31,7 @@ const {
   managedFireflyUsers: managed,
   ingestMessages: messages,
   userAiSettings: ai,
+  connectionWatermarks: hooks,
 } = schema;
 
 export const TARGETS: Target[] = [
@@ -72,6 +75,15 @@ export const TARGETS: Target[] = [
     columns: ['keyCiphertext', 'keyNonce', 'keyAuthTag'],
     context: sealContext.aiKey,
   },
+  {
+    name: 'Firefly webhook secrets',
+    table: hooks,
+    id: hooks.connectionId,
+    owner: hooks.connectionId,
+    columns: ['webhookSecretCiphertext', 'webhookSecretNonce', 'webhookSecretAuthTag'],
+    version: 'webhookKeyVersion',
+    context: sealContext.webhookSecret,
+  },
 ];
 
 export interface RotationResult {
@@ -100,7 +112,7 @@ export async function rotateEncryptionKey(
         ciphertext: ciphertext!,
         nonce: nonce!,
         authTag: authTag!,
-        keyVersion: fields.keyVersion!,
+        keyVersion: fields[target.version ?? 'keyVersion']!,
       })
       .from(target.table)
       .where(isNotNull(ciphertext!));
@@ -134,7 +146,7 @@ export async function rotateEncryptionKey(
           [target.columns[0]]: next.ciphertext,
           [target.columns[1]]: next.nonce,
           [target.columns[2]]: next.authTag,
-          keyVersion: next.keyVersion,
+          [target.version ?? 'keyVersion']: next.keyVersion,
         })
         .where(and(eq(target.id, row.id), eq(ciphertext!, sealed.ciphertext)));
     }

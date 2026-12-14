@@ -7,7 +7,6 @@ import { ErrorState } from '@/components/error-state';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection, readFailure } from '@/server/firefly/api';
 import { getBills, getExchangeRates } from '@/server/firefly/queries';
-import { createNotification } from '@/server/notifications';
 import { resolveRangeFromParams } from '@/lib/date-range';
 import { formatDate, now, toApiDate } from '@/lib/date';
 import { DateRangePicker } from '@/components/date-range-picker';
@@ -42,7 +41,6 @@ export default async function BillsPage({
   ]);
   const rateTable = buildRateTable(ratesResult.data);
   const bills = [...result.data].sort((a, b) => a.attributes.name.localeCompare(b.attributes.name));
-  await syncBillNotifications(session.user.id, bills, session.user.timezone);
   const active = bills.filter((b) => b.attributes.active);
   const inactive = bills.filter((b) => !b.attributes.active);
 
@@ -289,23 +287,3 @@ export default async function BillsPage({
 
 /** E8-06 — emit notifications for active bills whose next expected match is in
  *  the past and which have no paid_dates in the current range. */
-async function syncBillNotifications(
-  userId: string,
-  bills: Awaited<ReturnType<typeof getBills>>['data'],
-  timezone: string,
-) {
-  const today = toApiDate(now(timezone), timezone);
-  for (const bill of bills) {
-    const b = bill.attributes;
-    if (!b.active || !b.next_expected_match) continue;
-    const next = b.next_expected_match.slice(0, 10);
-    if (next > today) continue;
-    if ((b.paid_dates?.length ?? 0) > 0) continue;
-    await createNotification(userId, 'unpaid_bill', {
-      billId: bill.id,
-      name: b.name,
-      nextExpected: next,
-      currency: b.currency_code,
-    });
-  }
-}

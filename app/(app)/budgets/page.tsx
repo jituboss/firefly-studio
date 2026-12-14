@@ -7,7 +7,6 @@ import { ErrorState } from '@/components/error-state';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection, readFailure } from '@/server/firefly/api';
 import { getBudgetLimits, getBudgets, getExchangeRates } from '@/server/firefly/queries';
-import { createNotification } from '@/server/notifications';
 import { resolveRangeFromParams } from '@/lib/date-range';
 import { Amount } from '@/components/ui/amount';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -19,6 +18,8 @@ import { abs, add, divide, subtract, toDecimal } from '@/lib/money';
 import { now, toApiDate } from '@/lib/date';
 import { classifyError } from '@/lib/error-taxonomy';
 import { buildRateTable, convertSpent, type ConvertedSpent } from '@/lib/budget-currency';
+
+import { Reallocate } from './reallocate';
 
 export const metadata: Metadata = { title: 'Budgets' };
 
@@ -106,14 +107,6 @@ export default async function BudgetsPage({
     (c) => c.convertedCurrencies.length > 0,
   );
 
-  await syncBudgetNotifications(
-    session.user.id,
-    budgetsResult.data,
-    limitForBudget,
-    primaryCurrency,
-    convertedByBudget,
-  );
-
   // Pacing: what fraction of the selected period has elapsed.
   const totalDays = Math.max(
     1,
@@ -129,6 +122,22 @@ export default async function BudgetsPage({
     ),
   );
   const pacingPercent = Math.round((elapsedDays / totalDays) * 100);
+
+  // E6-09 — only limits in the primary currency can be traded against each other.
+  const envelopes = budgets.flatMap((budget) => {
+    const limit = limitForBudget.get(budget.id);
+    return limit && (limit.attributes.currency_code ?? primaryCurrency) === primaryCurrency
+      ? [
+          {
+            budgetId: budget.id,
+            limitId: limit.id,
+            name: budget.attributes.name,
+            amount: limit.attributes.amount,
+            currency: primaryCurrency,
+          },
+        ]
+      : [];
+  });
 
   return (
     <div className="mx-auto w-full max-w-4xl min-w-0 space-y-6">
@@ -176,6 +185,8 @@ export default async function BudgetsPage({
           {rateTable.asOf}.
         </p>
       ) : null}
+
+      {envelopes.length > 1 ? <Reallocate rows={envelopes} /> : null}
 
       {budgets.length === 0 ? (
         readFailure() ? (
@@ -338,28 +349,3 @@ function SummaryTile({
 }
 
 /** E6-08 — emit a notification for every budget that is over its limit. */
-async function syncBudgetNotifications(
-  userId: string,
-  budgets: Awaited<ReturnType<typeof getBudgets>>['data'],
-  limitForBudget: Map<string, Awaited<ReturnType<typeof getBudgetLimits>>['data'][number]>,
-  primaryCurrency: string,
-  convertedByBudget: Map<string, ConvertedSpent>,
-) {
-  for (const budget of budgets) {
-    const limit = limitForBudget.get(budget.id);
-    if (!limit) continue;
-    const converted = convertedByBudget.get(budget.id);
-    if (!converted) continue;
-    const spent = toDecimal(converted.amount);
-    const amount = toDecimal(limit.attributes.amount);
-    if (spent.greaterThan(amount)) {
-      await createNotification(userId, 'over_budget', {
-        budgetId: budget.id,
-        name: budget.attributes.name,
-        spent: spent.toString(),
-        limit: amount.toString(),
-        currency: primaryCurrency,
-      });
-    }
-  }
-}

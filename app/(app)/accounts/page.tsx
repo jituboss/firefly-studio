@@ -31,6 +31,9 @@ export const metadata: Metadata = { title: 'Accounts' };
  * Firefly's unfiltered /v1/accounts can default to a subset of types depending
  * on configuration, so each type is requested explicitly and merged.
  */
+import { getAccountAppearance } from '@/server/account-appearance';
+import { colourValue } from '@/lib/account-appearance';
+
 const FETCH_TYPES = [
   'asset',
   'liabilities',
@@ -90,6 +93,8 @@ export default async function AccountsPage({
 
   const summary = summariseNetWorth(accounts, connection.primaryCurrency, rateTable);
 
+  const appearance = await getAccountAppearance(session.user.id, connection.id);
+
   const rows: AccountRow[] = accounts.map((account) => {
     const a = account.attributes;
     const bucket = accountBucket(a.type);
@@ -108,6 +113,7 @@ export default async function AccountsPage({
     }
     return {
       id: account.id,
+      colour: colourValue(appearance.colours[account.id]),
       name: a.name,
       bucket,
       kind: bucket === 'money' ? moneyKind(account) : null,
@@ -186,6 +192,7 @@ export default async function AccountsPage({
 
       <AccountBrowser
         rows={rows}
+        order={appearance.order}
         view={view}
         timezone={session.user.timezone}
         locale={session.user.locale}

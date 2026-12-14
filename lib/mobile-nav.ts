@@ -21,6 +21,7 @@ export const NAV_DESTINATIONS = [
   { id: 'categories', label: 'Categories', href: '/categories' },
   { id: 'bills', label: 'Subscriptions', href: '/bills' },
   { id: 'piggy-banks', label: 'Piggy banks', href: '/piggy-banks' },
+  { id: 'notifications', label: 'Notifications', href: '/notifications' },
 ] as const;
 
 export type NavDestinationId = (typeof NAV_DESTINATIONS)[number]['id'];

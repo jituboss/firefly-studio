@@ -1,17 +1,15 @@
 'use client';
 
 import * as React from 'react';
-import { Bell, Check, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  markNotificationReadAction,
-  dismissAllNotificationsAction,
-} from '@/server/notifications-actions';
+import { Bell, Check } from 'lucide-react';
+import { updateNotificationsAction } from '@/server/notifications/actions';
 import { Button } from '@/components/ui/button';
 import { Popover } from '@/components/ui/popover';
-import type { notifications } from '@/server/db/schema';
-
-type Notification = typeof notifications.$inferSelect;
+import type { NotificationView } from '@/lib/notifications/view';
+import { cn } from '@/lib/utils';
+import { NotificationIcon, relativeTime } from './item';
 
 export function NotificationBadge({ count }: { count: number }) {
   if (count === 0) return null;
@@ -22,16 +20,51 @@ export function NotificationBadge({ count }: { count: number }) {
   );
 }
 
-export function NotificationInbox({ notifications }: { notifications: Notification[] }) {
+export function NotificationInbox({
+  items,
+  unread,
+}: {
+  items: NotificationView[];
+  unread: number;
+}) {
   const router = useRouter();
-  const unread = notifications.filter((n) => !n.readAt);
+  const [pending, startTransition] = React.useTransition();
+  const [read, setRead] = React.useOptimistic<Set<string>, string>(new Set(), (set, id) =>
+    new Set(set).add(id),
+  );
+  const [now, setNow] = React.useState<number | null>(null);
 
-  /*
-   * E21-01 — this was a hand-rolled panel: it opened on click and the only way
-   * to close it was to click the bell again. No Escape, no click-away, no
-   * `aria-expanded`, and focus stayed on the bell while the panel it had opened
-   * was unreachable by keyboard. Popover owns all four.
-   */
+  React.useEffect(() => {
+    setNow(Date.now());
+    const refresh = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    // Coming back to the tab, or a push arriving, is when the count goes stale.
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'notification') router.refresh();
+    };
+    window.addEventListener('focus', refresh);
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      navigator.serviceWorker?.removeEventListener('message', onMessage);
+    };
+  }, [router]);
+
+  React.useEffect(() => {
+    const badge = navigator as Navigator & {
+      setAppBadge?: (n: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    void (unread > 0 ? badge.setAppBadge?.(unread) : badge.clearAppBadge?.());
+  }, [unread]);
+
+  const markRead = (id: string) =>
+    startTransition(async () => {
+      setRead(id);
+      await updateNotificationsAction([id], 'read');
+    });
+
   return (
     <Popover
       label="Notifications"
@@ -42,117 +75,82 @@ export function NotificationInbox({ notifications }: { notifications: Notificati
           variant="ghost"
           size="icon"
           className="relative"
-          aria-label="Notifications"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         >
           <Bell className="size-5" aria-hidden="true" />
-          <NotificationBadge count={unread.length} />
+          <NotificationBadge count={unread} />
         </Button>
       )}
     >
       {(close) => (
-        <div className="p-1">
+        <div className="w-80 max-w-[calc(100vw-2rem)] p-1">
           <div className="flex items-center justify-between px-3 py-2">
             <span className="text-sm font-medium">Notifications</span>
-            {unread.length > 0 ? (
-              <form action={dismissAllNotificationsAction}>
-                <Button type="submit" variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                  Dismiss all
-                </Button>
-              </form>
+            {unread > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={pending}
+                onClick={() => startTransition(() => updateNotificationsAction('all', 'read'))}
+              >
+                Mark all read
+              </Button>
             ) : null}
           </div>
 
-          {unread.length === 0 ? (
+          {items.length === 0 ? (
             <p className="text-muted-foreground px-3 py-4 text-center text-sm">
-              No new notifications.
+              Nothing to tell you yet.
             </p>
           ) : (
-            <ul className="max-h-72 overflow-y-auto">
-              {unread.map((n) => (
-                <li key={n.id} className="hover:bg-accent/50 flex items-start gap-2 rounded-md p-2">
-                  <TriangleAlert
-                    className="text-expense mt-0.5 size-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm">{notificationText(n)}</p>
-                    {n.kind === 'over_budget' ? (
+            <ul className="max-h-80 overflow-y-auto">
+              {items.map((item) => {
+                const isRead = item.read || read.has(item.id);
+                return (
+                  <li
+                    key={item.id}
+                    className="hover:bg-accent/50 flex items-start gap-2 rounded-md p-2"
+                  >
+                    <NotificationIcon item={item} />
+                    {/* A plain anchor: opening marks it read and must not be prefetched. */}
+                    <a
+                      href={`/notifications/${item.id}/open`}
+                      onClick={close}
+                      className="focus-visible:ring-ring min-w-0 flex-1 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <span className={cn('block text-sm', !isRead && 'font-semibold')}>
+                        {!isRead ? <span className="sr-only">Unread: </span> : null}
+                        {item.title}
+                      </span>
+                      <span className="text-muted-foreground block text-xs">
+                        {now ? relativeTime(item.createdAt, now) : ''}
+                        {item.resolved ? ' · Resolved' : ''}
+                      </span>
+                    </a>
+                    {!isRead ? (
                       <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto px-0 py-0 text-xs"
-                        onClick={() => {
-                          close();
-                          router.push(`/budgets/${n.payload.budgetId}`);
-                        }}
+                        variant="ghost"
+                        size="icon"
+                        className="size-6"
+                        aria-label={`Mark as read: ${item.title}`}
+                        onClick={() => markRead(item.id)}
                       >
-                        View budget
-                      </Button>
-                    ) : n.kind === 'unpaid_bill' ? (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto px-0 py-0 text-xs"
-                        onClick={() => {
-                          close();
-                          router.push(`/bills/${n.payload.billId}`);
-                        }}
-                      >
-                        View bill
-                      </Button>
-                    ) : n.kind === 'connection_failing' ? (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto px-0 py-0 text-xs"
-                        onClick={() => {
-                          close();
-                          router.push('/settings/connections');
-                        }}
-                      >
-                        Fix connection
+                        <Check className="size-3.5" aria-hidden="true" />
                       </Button>
                     ) : null}
-                  </div>
-                  <form action={markNotificationReadAction}>
-                    <input type="hidden" name="id" value={n.id} />
-                    <Button
-                      type="submit"
-                      variant="ghost"
-                      size="icon"
-                      className="size-6"
-                      aria-label="Mark as read"
-                    >
-                      <Check className="size-3.5" aria-hidden="true" />
-                    </Button>
-                  </form>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
+          <div className="border-t px-3 py-2 text-center">
+            <Link href="/notifications" onClick={close} className="text-primary text-sm underline">
+              View all
+            </Link>
+          </div>
         </div>
       )}
     </Popover>
   );
-}
-
-function notificationText(n: Notification): string {
-  if (n.kind === 'over_budget') {
-    const name = String(n.payload.name ?? 'A budget');
-    return `${name} is over budget this period.`;
-  }
-  if (n.kind === 'unpaid_bill') {
-    const name = String(n.payload.name ?? 'A subscription');
-    return `${name} is due and has not been paid.`;
-  }
-  if (n.kind === 'connection_failing') {
-    const label = String(n.payload.label ?? 'A Firefly connection');
-    // Name the cause: "unauthorised" needs a new token, "unreachable" needs the
-    // server looked at. Telling someone only that it "failed" sends them to the
-    // wrong fix.
-    return n.payload.status === 'unauthorised'
-      ? `${label} rejected its token. Re-authenticate to keep syncing.`
-      : `${label} could not be reached.`;
-  }
-  return 'New notification.';
 }

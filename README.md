@@ -101,17 +101,18 @@ one — and the dashboard finds its figures, which are keyed by that currency.
 - **Currencies** — enable/disable, set the primary currency, manage exchange rates
 - **Attachments** — upload, drag/drop/paste, camera capture, lightbox preview, and a manager for everything stored
 - **A front door** — the sign-in page doubles as the landing page: it explains what this is to a first-time visitor without making a returning one scroll past it
-- **Accounts & auth** — sign-up, email verification, password reset, database-backed sessions, TOTP two-factor with recovery codes, active-session management, audit trail, account deletion
+- **Accounts & auth** — sign-up, email verification, password reset, database-backed sessions, passkeys, TOTP two-factor with recovery codes, active-session management, audit trail, account deletion
 - **Connections** — guided onboarding that probes your instance and ends with a short, resumable tour, several instances per account with a switcher, background health checks, and an optional managed instance users can be provisioned onto
 - **Settings & admin** — Firefly preferences, an About/diagnostics panel, owner-gated user, user-group and instance-configuration management, and a danger zone behind step-up re-auth
+- **Notifications** — bills, budgets, balances and sign-ins in an inbox, by email, and by [push](docs/PUSH.md) if you connect Firebase
 - **Operations** — multi-stage non-root image, migrations on boot, health and readiness endpoints, Redis-backed response cache, opt-in Sentry error reporting
 - **Phone-first navigation** — a bottom bar with Home, two tabs you choose, a one-tap Add that can repeat a recent entry, and More for everything else
 - **Installable** — web manifest and service worker, an offline page, and a cache that deliberately holds no financial data
 - **Accessible** — an axe-core gate over every main route in both themes with zero violations, a text alternative for every chart, and a typed error state for every kind of failure
 
-**Not yet:** translations. A few things are blocked on Firefly III itself rather than on
+**Not yet:** translations. Some things are blocked on Firefly III itself rather than on
 this: the export centre (all nine `/data/export/*` endpoints returned HTTP 500 on
-6.5.5), Firefly OAuth2 sign-in, and scheduled report delivery.
+6.5.5) and Firefly OAuth2 sign-in. Scheduled reports are emailed as a link, not a PDF.
 
 ## Quick start
 
@@ -226,19 +227,22 @@ promote the shared demo account at all.
 Everything is environment variables; [`.env.example`](.env.example) documents all of
 them. The ones worth knowing:
 
-| Variable                         | Default   | What it does                                                  |
-| -------------------------------- | --------- | ------------------------------------------------------------- |
-| `APP_ENCRYPTION_KEY`             | —         | **Required.** Decrypts every stored Firefly token.            |
-| `APP_ENCRYPTION_KEY_PREVIOUS`    | —         | Old key, only while [rotating](docs/KEY_ROTATION.md).         |
-| `AUTH_SECRET`                    | —         | **Required.** Signs the two-factor step.                      |
-| `DATABASE_URL`                   | —         | **Required.** Postgres connection string.                     |
-| `REDIS_URL`                      | unset     | Response cache. Falls back to an in-process map.              |
-| `FIREFLY_ALLOW_PRIVATE_NETWORKS` | `false`   | Allow LAN/loopback Firefly URLs. See [Security](#security).   |
-| `MAIL_TRANSPORT`                 | `console` | `console`, `smtp` or `resend`.                                |
-| `PASSWORD_BREACH_CHECK`          | `false`   | Check new passwords against Have I Been Pwned.                |
-| `CRON_SECRET`                    | unset     | Enables `GET /api/cron/health`; the endpoint 404s without it. |
-| `SENTRY_DSN`                     | unset     | Error reporting. Unset sends no telemetry anywhere.           |
-| `MANAGED_FIREFLY_URL`            | unset     | Offer a managed instance during onboarding. See below.        |
+| Variable                         | Default     | What it does                                                  |
+| -------------------------------- | ----------- | ------------------------------------------------------------- |
+| `APP_ENCRYPTION_KEY`             | —           | **Required.** Decrypts every stored Firefly token.            |
+| `APP_ENCRYPTION_KEY_PREVIOUS`    | —           | Old key, only while [rotating](docs/KEY_ROTATION.md).         |
+| `AUTH_SECRET`                    | —           | **Required.** Signs the two-factor step.                      |
+| `DATABASE_URL`                   | —           | **Required.** Postgres connection string.                     |
+| `REDIS_URL`                      | unset       | Response cache. Falls back to an in-process map.              |
+| `FIREFLY_ALLOW_PRIVATE_NETWORKS` | `false`     | Allow LAN/loopback Firefly URLs. See [Security](#security).   |
+| `MAIL_TRANSPORT`                 | `console`   | `console`, `smtp` or `resend`.                                |
+| `PASSWORD_BREACH_CHECK`          | `false`     | Check new passwords against Have I Been Pwned.                |
+| `CRON_SECRET`                    | unset       | Enables `GET /api/cron/health`; the endpoint 404s without it. |
+| `SENTRY_DSN`                     | unset       | Error reporting. Unset sends no telemetry anywhere.           |
+| `SCHEDULER`                      | `inprocess` | Notification checks: `inprocess`, `external` (cron) or `off`. |
+| `FIREBASE_*`                     | unset       | Push notifications. See [docs/PUSH.md](docs/PUSH.md).         |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`    | unset       | Send traces to your collector. Unset sends nothing.           |
+| `MANAGED_FIREFLY_URL`            | unset       | Offer a managed instance during onboarding. See below.        |
 
 ### Mail
 
@@ -317,6 +321,7 @@ privately.
 | [docs/BACKUP.md](docs/BACKUP.md)             | Backup and restore                                     |
 | [docs/ROLLBACK.md](docs/ROLLBACK.md)         | Upgrades, migrations and rolling back                  |
 | [docs/KEY_ROTATION.md](docs/KEY_ROTATION.md) | Changing the encryption key                            |
+| [docs/PUSH.md](docs/PUSH.md)                 | Push notifications and the notification scheduler      |
 | [docs/SECURITY.md](docs/SECURITY.md)         | What is in scope and how to report something privately |
 | [CHANGELOG.md](CHANGELOG.md)                 | What changed, by version                               |
 
@@ -343,6 +348,7 @@ pnpm typecheck
 pnpm build
 pnpm check:bundle     # per-route gzipped JS against a committed budget
 pnpm check:a11y       # axe-core over every main route, light and dark
+pnpm storybook        # the design-system primitives (Node 22.12+)
 pnpm check:responsive # horizontal-overflow check at 4 widths (needs a session cookie)
 pnpm audit            # dependency advisories at moderate and above
 ```

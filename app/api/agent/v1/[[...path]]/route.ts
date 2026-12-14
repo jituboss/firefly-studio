@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readTextCapped } from '@/lib/read-body';
 import { dispatch } from '@/server/agent/dispatch';
 import { appVersion } from '@/server/version';
 import { manifest, openApi } from '@/lib/agent/openapi';
@@ -56,8 +57,8 @@ async function handle(request: Request, { params }: Params): Promise<NextRespons
   if (get) {
     raw = Object.fromEntries(new URL(request.url).searchParams.entries());
   } else {
-    const text = await request.text();
-    if (text.length > MAX_BODY) {
+    const text = await readTextCapped(request, MAX_BODY);
+    if (text === null) {
       return NextResponse.json(
         { trace_id: 'none', ...refused('payload_too_large', 'That request is too large.') },
         { status: 413, headers: NO_STORE },

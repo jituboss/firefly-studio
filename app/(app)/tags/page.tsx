@@ -109,6 +109,11 @@ export default async function TagsPage({
         </div>
         <div className="flex items-center gap-2">
           <DateRangePicker label={range.label} />
+          {rows.some((row) => row.located) ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/tags/map">Map</Link>
+            </Button>
+          ) : null}
           <Button asChild size="sm">
             <Link href="/tags/new">
               <Plus className="size-4" aria-hidden="true" />

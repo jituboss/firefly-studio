@@ -317,6 +317,11 @@ export const userPreferences = pgTable('user_preferences', {
   mobileNav: jsonb('mobile_nav').$type<Record<string, unknown>>(),
   hideBalances: boolean('hide_balances').notNull().default(false),
   reducedMotion: boolean('reduced_motion').notNull().default(false),
+  highContrast: boolean('high_contrast').notNull().default(false),
+  /** Quiet hours, digest time and push privacy. Parsed by `lib/notifications/settings.ts`. */
+  notificationSettings: jsonb('notification_settings').$type<Record<string, unknown>>(),
+  /** Manual account order and colours, keyed by account id. */
+  accountAppearance: jsonb('account_appearance').$type<Record<string, unknown>>(),
   ...timestamps,
 });
 
@@ -380,16 +385,118 @@ export const notifications = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** Null for Studio's own kinds (security, admin). */
+    connectionId: uuid('connection_id').references(() => fireflyConnections.id, {
+      onDelete: 'cascade',
+    }),
     kind: text('kind').notNull(),
+    category: text('category').notNull().default('system'),
+    severity: text('severity').notNull().default('info'),
     payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    /** Names the event and its period. Once used it never fires again, read or not. */
+    dedupeKey: text('dedupe_key'),
     readAt: timestamp('read_at', { withTimezone: true }),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index('notifications_user_unread_idx')
       .on(table.userId)
       .where(sql`${table.readAt} is null`),
+    index('notifications_user_created_idx').on(table.userId, table.createdAt),
+    uniqueIndex('notifications_user_dedupe_unique').on(table.userId, table.dedupeKey),
   ],
+);
+
+/** Only what differs from the catalogue's defaults. */
+export const notificationPreferences = pgTable(
+  'notification_preferences',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    inApp: boolean('in_app').notNull(),
+    push: boolean('push').notNull(),
+    email: boolean('email').notNull(),
+    params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
+    ...timestamps,
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.kind] })],
+);
+
+export const pushDevices = pgTable(
+  'push_devices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Signing out or revoking the session silences the device. */
+    sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
+    platform: text('platform').notNull().default('web'),
+    token: text('token').notNull(),
+    label: text('label').notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('push_devices_token_unique').on(table.token),
+    index('push_devices_user_idx').on(table.userId),
+  ],
+);
+
+/** The outbox for push and email, and the log that answers "I never got it". */
+export const notificationDeliveries = pgTable(
+  'notification_deliveries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    notificationId: uuid('notification_id')
+      .notNull()
+      .references(() => notifications.id, { onDelete: 'cascade' }),
+    deviceId: uuid('device_id').references(() => pushDevices.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    status: text('status').notNull().default('queued'),
+    notBefore: timestamp('not_before', { withTimezone: true }).notNull().defaultNow(),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index('notification_deliveries_due_idx').on(table.status, table.notBefore),
+    index('notification_deliveries_notification_idx').on(table.notificationId),
+  ],
+);
+
+/** Detector state per connection, so a change is noticed once. */
+export const connectionWatermarks = pgTable('connection_watermarks', {
+  connectionId: uuid('connection_id')
+    .primaryKey()
+    .references(() => fireflyConnections.id, { onDelete: 'cascade' }),
+  state: jsonb('state').$type<Record<string, unknown>>().notNull().default({}),
+  /** Opt-in Firefly webhook: its id there, and its secret sealed like the token. */
+  webhookId: text('webhook_id'),
+  webhookSecretCiphertext: text('webhook_secret_ciphertext'),
+  webhookSecretNonce: text('webhook_secret_nonce'),
+  webhookSecretAuthTag: text('webhook_secret_auth_tag'),
+  webhookKeyVersion: smallint('webhook_key_version'),
+  ...timestamps,
+});
+
+export const jobRuns = pgTable(
+  'job_runs',
+  {
+    job: text('job').notNull(),
+    scopeId: text('scope_id').notNull().default(''),
+    lastStartedAt: timestamp('last_started_at', { withTimezone: true }),
+    lastFinishedAt: timestamp('last_finished_at', { withTimezone: true }),
+    lastError: text('last_error'),
+  },
+  (table) => [primaryKey({ columns: [table.job, table.scopeId] })],
 );
 
 /**
@@ -872,4 +979,33 @@ export const userAiSettings = pgTable('user_ai_settings', {
   enabled: boolean('enabled').notNull().default(true),
   dailyLimit: integer('daily_limit').notNull().default(200),
   ...timestamps,
+});
+
+/** E2-07 — passkeys. Only a public key is held, so there is nothing to seal. */
+export const passkeys = pgTable(
+  'passkeys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    credentialId: text('credential_id').notNull(),
+    publicKey: text('public_key').notNull(),
+    counter: integer('counter').notNull().default(0),
+    transports: text('transports').array(),
+    name: text('name').notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('passkeys_credential_unique').on(table.credentialId),
+    index('passkeys_user_idx').on(table.userId),
+  ],
+);
+
+/** One-time: a challenge is deleted by whoever answers it. */
+export const webauthnChallenges = pgTable('webauthn_challenges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  challenge: text('challenge').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });

@@ -30,7 +30,11 @@ export function middleware(request: NextRequest) {
   // header and stamps it onto its own bootstrap script; anything else that
   // needs it (next-themes' anti-FOUC script) reads `x-nonce` in the layout.
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === 'development' });
+  const csp = buildCsp({
+    nonce,
+    dev: process.env.NODE_ENV === 'development',
+    push: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON),
+  });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);

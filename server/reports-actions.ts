@@ -2,7 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireSession } from '@/server/auth/session';
-import { createSavedReport, deleteSavedReport, setSavedReportPinned } from '@/server/reports';
+import {
+  createSavedReport,
+  deleteSavedReport,
+  setSavedReportPinned,
+  setSavedReportSchedule,
+} from '@/server/reports';
 import { parseConfig } from '@/lib/custom-report';
 
 export interface SavedReportState {
@@ -89,4 +94,11 @@ export async function toggleReportPinAction(
   revalidatePath('/reports/custom');
   revalidatePath('/dashboard');
   return {};
+}
+
+export async function setReportScheduleAction(id: string, frequency: string): Promise<void> {
+  const session = await requireSession();
+  const chosen = frequency === 'weekly' || frequency === 'monthly' ? frequency : null;
+  await setSavedReportSchedule(session.user.id, id, chosen);
+  revalidatePath('/reports/custom');
 }

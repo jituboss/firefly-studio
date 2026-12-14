@@ -299,6 +299,7 @@ export interface RecurrenceTransaction {
   category_name?: string | null;
   budget_id?: string | null;
   budget_name?: string | null;
+  bill_id?: string | null;
   piggy_bank_id?: string | null;
   tags?: string[] | null;
 }

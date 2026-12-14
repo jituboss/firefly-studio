@@ -59,12 +59,15 @@ function Submit({ label }: { label: string }) {
 /** E10-02 — the most complex form in the app. */
 export function RecurrenceForm({
   recurrence,
+  template,
   assetAccounts,
   expenseAccounts,
   revenueAccounts,
   currencies,
 }: {
   recurrence?: Recurrence;
+  /** E10-06 — starting values for a new one, taken from a transaction. */
+  template?: Recurrence;
   assetAccounts: AccountOption[];
   expenseAccounts: AccountOption[];
   revenueAccounts: AccountOption[];
@@ -76,11 +79,12 @@ export function RecurrenceForm({
     {},
   );
 
-  const existingRepetition = recurrence?.attributes.repetitions[0];
-  const existingTransaction = recurrence?.attributes.transactions[0];
+  const initial = recurrence ?? template;
+  const existingRepetition = initial?.attributes.repetitions[0];
+  const existingTransaction = initial?.attributes.transactions[0];
 
   const [type, setType] = useState<'withdrawal' | 'deposit' | 'transfer'>(
-    recurrence?.attributes.type ?? 'withdrawal',
+    initial?.attributes.type ?? 'withdrawal',
   );
   const [repetitionType, setRepetitionType] = useState<string>(
     existingRepetition?.type ?? 'monthly',
@@ -89,7 +93,7 @@ export function RecurrenceForm({
   // count or an end date, and rejects both together as firmly as neither. So
   // the choice here is between the two, never none.
   const [endMode, setEndMode] = useState<'count' | 'date'>(
-    recurrence?.attributes.repeat_until ? 'date' : 'count',
+    initial?.attributes.repeat_until ? 'date' : 'count',
   );
 
   // A withdrawal leaves an asset account for an expense account; a deposit
@@ -111,7 +115,7 @@ export function RecurrenceForm({
               id="title"
               name="title"
               required
-              defaultValue={recurrence?.attributes.title}
+              defaultValue={initial?.attributes.title}
               placeholder="Rent"
             />
           </div>
@@ -137,7 +141,7 @@ export function RecurrenceForm({
                 name="first_date"
                 type="date"
                 required
-                defaultValue={recurrence?.attributes.first_date?.slice(0, 10)}
+                defaultValue={initial?.attributes.first_date?.slice(0, 10)}
               />
             </div>
           </div>
@@ -252,7 +256,7 @@ export function RecurrenceForm({
                 name="nr_of_repetitions"
                 type="number"
                 min={1}
-                defaultValue={recurrence?.attributes.nr_of_repetitions ?? 12}
+                defaultValue={initial?.attributes.nr_of_repetitions ?? 12}
                 aria-label="Number of times"
               />
             ) : null}
@@ -260,7 +264,7 @@ export function RecurrenceForm({
               <Input
                 name="repeat_until"
                 type="date"
-                defaultValue={recurrence?.attributes.repeat_until?.slice(0, 10) ?? ''}
+                defaultValue={initial?.attributes.repeat_until?.slice(0, 10) ?? ''}
                 aria-label="Repeat until"
               />
             ) : null}

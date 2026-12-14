@@ -26,6 +26,7 @@ your ledger, which stays in Firefly III. The things worth attacking here are:
 | SSRF                | The Firefly base URL is user-supplied. Reaching a host the guard is supposed to refuse — cloud metadata, loopback, link-local, or via DNS rebinding or a redirect — is a finding. |
 | Session handling    | Sessions are database-backed and revocable. Forging one, or using one after it has been revoked, is a finding.                                                                    |
 | Authentication      | Sign-in, reset, email verification, TOTP, and the step-up re-auth that gates destructive operations.                                                                              |
+| Inbound callbacks   | The Firefly webhook receiver, the unsubscribe link and the notification open route. Acting without a valid signature or session is a finding.                                     |
 | Cross-tenant access | Anything that lets one app account read or write another's data, in our database or through their Firefly connection.                                                             |
 
 Out of scope: vulnerabilities in Firefly III itself (report those to
@@ -54,7 +55,7 @@ project.
 - Destructive operations sit behind step-up re-authentication.
 - Passwords are Argon2id. Sessions live in Postgres and can be revoked
   individually; sign-in is rate-limited per account.
-- TOTP two-factor with single-use recovery codes.
+- TOTP two-factor with single-use recovery codes, and passkeys.
 - A strict Content-Security-Policy with a per-request nonce, plus HSTS,
   `frame-ancestors 'none'`, COOP/CORP and `nosniff`.
 - CSRF double-submit on every route handler that writes, alongside the

@@ -16,3 +16,6 @@ docs/
 README.md
 CHANGELOG.md
 CONTRIBUTING.md
+
+# Storybook output
+storybook-static/

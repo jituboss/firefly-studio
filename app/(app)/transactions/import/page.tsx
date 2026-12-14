@@ -81,6 +81,33 @@ export default async function ImportPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Bank files and bank connections</CardTitle>
+        </CardHeader>
+        <CardContent className="text-muted-foreground space-y-2 text-sm">
+          <p>
+            For CAMT.053 or raw bank CSV files, or to sync from GoCardless or SimpleFIN, use the
+            separate Firefly III Data Importer:
+          </p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Run the importer next to your Firefly III instance.</li>
+            <li>Give it your Firefly address and a Personal Access Token.</li>
+            <li>Upload the file or connect the bank, map the columns, and start.</li>
+          </ol>
+          <p>
+            <a
+              href="https://docs.firefly-iii.org/how-to/data-importer/installation/docker/"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="text-primary underline underline-offset-4"
+            >
+              Data Importer setup guide
+            </a>
+          </p>
+        </CardContent>
+      </Card>
+
       {batches.length > 0 ? (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold">Recent imports</h2>

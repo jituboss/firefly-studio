@@ -14,15 +14,21 @@ export async function recordAudit(entry: {
   metadata?: Record<string, unknown>;
 }): Promise<void> {
   try {
-    await db.insert(auditLog).values({
-      userId: entry.userId ?? null,
-      action: entry.action,
-      entity: entry.entity ?? null,
-      entityId: entry.entityId ?? null,
-      ip: entry.ip ?? null,
-      userAgent: entry.userAgent ?? null,
-      metadata: entry.metadata ?? null,
-    });
+    const [row] = await db
+      .insert(auditLog)
+      .values({
+        userId: entry.userId ?? null,
+        action: entry.action,
+        entity: entry.entity ?? null,
+        entityId: entry.entityId ?? null,
+        ip: entry.ip ?? null,
+        userAgent: entry.userAgent ?? null,
+        metadata: entry.metadata ?? null,
+      })
+      .returning({ id: auditLog.id });
+    // Loaded on demand: the notification service is far heavier than this trail.
+    const { onAudit } = await import('@/server/notifications/system');
+    await onAudit({ ...entry, id: row!.id });
   } catch (error) {
     logger.error({ err: error, action: entry.action }, 'Failed to write audit log entry');
   }

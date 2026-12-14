@@ -51,9 +51,7 @@ import type { MobileNavSlots } from '@/lib/mobile-nav';
 import type { TourState } from '@/lib/tour';
 import { signOutAction } from '@/server/auth/actions';
 import { DEMO_BANNER } from '@/lib/demo';
-import type { notifications as notificationsSchema } from '@/server/db/schema';
-
-type NotificationRow = typeof notificationsSchema.$inferSelect;
+import type { NotificationView } from '@/lib/notifications/view';
 
 /**
  * M0 application shell. The information architecture is docs/PROJECT_PLAN.md §5.3;
@@ -215,6 +213,7 @@ export function AppShell({
   userName,
   connections = [],
   notifications,
+  unread = 0,
   version,
   isDemo = false,
   isAdmin = false,
@@ -236,7 +235,8 @@ export function AppShell({
   isDemo?: boolean;
   /** E2-23 — every Firefly instance this user has attached. */
   connections?: SwitchableConnection[];
-  notifications?: NotificationRow[];
+  notifications?: NotificationView[];
+  unread?: number;
   /** The running build, from server/version.ts. */
   version?: string;
   /** Shows the Administer section. The page guards itself regardless. */
@@ -346,7 +346,7 @@ export function AppShell({
             <Search className="size-4" />
           </Button>
 
-          <NotificationInbox notifications={notifications ?? []} />
+          <NotificationInbox items={notifications ?? []} unread={unread} />
 
           {/* Settings lives here rather than in the sidebar: it is a place you
               visit occasionally and leave, not one of the ledger views you move

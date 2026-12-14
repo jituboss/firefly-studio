@@ -6,3 +6,6 @@ spec/generated/
 coverage/
 test-results/
 playwright-report/
+
+# Storybook output
+storybook-static/

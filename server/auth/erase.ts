@@ -7,6 +7,11 @@ import {
   managedFireflyUsers,
   mfaCredentials,
   mfaRecoveryCodes,
+  notificationPreferences,
+  notifications,
+  passkeys,
+  pushDevices,
+  savedReports,
   userAiSettings,
 } from '@/server/db/schema';
 
@@ -25,6 +30,12 @@ export async function eraseAccountSecrets(userId: string): Promise<void> {
       mfaRecoveryCodes,
       userAiSettings,
       emailTokens,
+      // Deliveries go with their notifications; scheduled reports must stop firing.
+      notifications,
+      notificationPreferences,
+      pushDevices,
+      savedReports,
+      passkeys,
     ]) {
       await tx.delete(table).where(eq(table.userId, userId));
     }

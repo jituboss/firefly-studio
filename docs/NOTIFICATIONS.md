@@ -1,6 +1,11 @@
 # Firefly Studio Notifications — Plan
 
 > **Status:** proposed 2026-09-30, written against `v0.13.1`. Nothing below is built yet.
+> **Built in 1.1.0.** Differences from this design: bursts are summarised per sweep rather
+> than held for two minutes; Firefly generates the webhook secret; scheduled reports are a link,
+> not a PDF; Expo registration (E27-34) waits for the mobile app; push is unverified on real
+> devices (E27-25).
+>
 > **Epic:** E27 (backlog in §12). **Record before code:** ADR-0006 (E27-01).
 > **Related:** `PROJECT_PLAN.md` §3 (data model), E2-24 (health checks), E6-08 and E8-06 (the two
 > alerts that exist), E14-13 (scheduled reports, blocked on the job runner this plan adds), and
@@ -635,56 +640,56 @@ Legend as in `PROJECT_PLAN.md` §8. Estimates are ideal days.
 
 ### Phase 0 — Decide and fix (≈2 d)
 
-- [ ] **E27-01** `P0` `0.5d` ADR-0006: event engine, in-process scheduler with advisory lock, FCM behind `PushProvider`, polling default with opt-in webhooks
-- [ ] **E27-02** `P0` `1.5d` Fix the §2.1 defects on the current code: dedupe by entity and period, no re-creation after read, layout-wide revalidation. Producers stay inside page renders until E27-14/15 replace them
+- [x] **E27-01** `P0` `0.5d` ADR-0006: event engine, in-process scheduler with advisory lock, FCM behind `PushProvider`, polling default with opt-in webhooks
+- [x] **E27-02** `P0` `1.5d` Fix the §2.1 defects on the current code: dedupe by entity and period, no re-creation after read, layout-wide revalidation. Producers stay inside page renders until E27-14/15 replace them
 
 ### Phase 1 — Model, catalogue and centre (≈10 d)
 
-- [ ] **E27-03** `P0` `1d` Migration: extend `notifications`; add `notification_preferences`, `push_devices`, `notification_deliveries`, `connection_watermarks`, `job_runs`; new `user_preferences` columns; rename the three existing kinds
-- [ ] **E27-04** `P0` `1.5d` `lib/notification-catalog.ts`: kinds, category, severity, default channels, 🔒, text, target, dedupe key; unit tests for every kind
-- [ ] **E27-05** `P0` `1d` `server/notifications/service.ts`: `notify()` with `on conflict`, channel resolution (§7.1), cursor pagination, read/unread/archive/resolve
-- [ ] **E27-06** `P0` `3d` `/notifications` centre (§10.1): tabs, filters in URL, day groups, row actions, bulk bar, loading/empty/error states, card mode, axe clean in both themes at 390 and 1280
-- [ ] **E27-07** `P0` `0.5d` `/notifications/[id]/open` (§10.2) including connection switch and the deleted-entity page
-- [ ] **E27-08** `P1` `1d` Bell popover: latest 8, read and unread, View all, refresh on focus, optimistic mark read
-- [ ] **E27-09** `P1` `1.5d` Settings → Notifications: channels grid, per-kind settings, quiet hours, digest time, amounts toggle
-- [ ] **E27-10** `P1` `0.5d` Entry points: ⌘K, More sheet, `G N`, account-page low-balance field
+- [x] **E27-03** `P0` `1d` Migration: extend `notifications`; add `notification_preferences`, `push_devices`, `notification_deliveries`, `connection_watermarks`, `job_runs`; new `user_preferences` columns; rename the three existing kinds
+- [x] **E27-04** `P0` `1.5d` `lib/notification-catalog.ts`: kinds, category, severity, default channels, 🔒, text, target, dedupe key; unit tests for every kind
+- [x] **E27-05** `P0` `1d` `server/notifications/service.ts`: `notify()` with `on conflict`, channel resolution (§7.1), cursor pagination, read/unread/archive/resolve
+- [x] **E27-06** `P0` `3d` `/notifications` centre (§10.1): tabs, filters in URL, day groups, row actions, bulk bar, loading/empty/error states, card mode, axe clean in both themes at 390 and 1280
+- [x] **E27-07** `P0` `0.5d` `/notifications/[id]/open` (§10.2) including connection switch and the deleted-entity page — **done in 1.1.0**, without a dedicated deleted-entity page: the target's own not-found shows.
+- [x] **E27-08** `P1` `1d` Bell popover: latest 8, read and unread, View all, refresh on focus, optimistic mark read
+- [x] **E27-09** `P1` `1.5d` Settings → Notifications: channels grid, per-kind settings, quiet hours, digest time, amounts toggle
+- [x] **E27-10** `P1` `0.5d` Entry points: ⌘K, More sheet, `G N`, account-page low-balance field — **done in 1.1.0** except the `G N` shortcut: there is no shortcut system to add it to.
 
 ### Phase 2 — Event engine and first detectors (≈11 d)
 
-- [ ] **E27-11** `P0` `2d` `server/jobs/scheduler.ts`: 60 s tick, `pg_try_advisory_lock`, `job_runs`, time budget; `/api/cron/notifications`; `SCHEDULER` env; retention job
-- [ ] **E27-12** `P0` `1.5d` `withConnection(connectionId)` reader/writer for background work (§5.3), sharing client, guard, cache and tags
-- [ ] **E27-13** `P0` `1d` `eventsForWrite` post-write hook in `fireflyWrite`, with `actor_session`, detectors run via `after()`
-- [ ] **E27-14** `P0` `1.5d` Budget detectors: threshold, exceeded, pace, using `lib/budget-currency.ts`. Remove the page-render producer
-- [ ] **E27-15** `P0` `1.5d` Bill detectors: upcoming, due today, overdue, paid, amount changed. Remove the page-render producer
-- [ ] **E27-16** `P0` `2d` Transaction detector: `created_at` watermark polling, created, large, income, coalescing into `transaction.batch` (§7.4)
-- [ ] **E27-17** `P1` `1d` Account detectors: low balance, credit-card payment due
-- [ ] **E27-18** `P1` `0.5d` Piggy-bank detectors: milestone, reached, behind
+- [x] **E27-11** `P0` `2d` `server/jobs/scheduler.ts`: 60 s tick, `pg_try_advisory_lock`, `job_runs`, time budget; `/api/cron/notifications`; `SCHEDULER` env; retention job — **done in 1.1.0**; a conditional upsert on `job_runs` replaces the advisory lock.
+- [x] **E27-12** `P0` `1.5d` `withConnection(connectionId)` reader/writer for background work (§5.3), sharing client, guard, cache and tags
+- [x] **E27-13** `P0` `1d` `eventsForWrite` post-write hook in `fireflyWrite`, with `actor_session`, detectors run via `after()`
+- [x] **E27-14** `P0` `1.5d` Budget detectors: threshold, exceeded, pace, using `lib/budget-currency.ts`. Remove the page-render producer
+- [x] **E27-15** `P0` `1.5d` Bill detectors: upcoming, due today, overdue, paid, amount changed. Remove the page-render producer
+- [x] **E27-16** `P0` `2d` Transaction detector: `created_at` watermark polling, created, large, income, coalescing into `transaction.batch` (§7.4) — **done in 1.1.0**; bursts are summarised per sweep, not held for a window.
+- [x] **E27-17** `P1` `1d` Account detectors: low balance, credit-card payment due
+- [x] **E27-18** `P1` `0.5d` Piggy-bank detectors: milestone, reached, behind
 
 ### Phase 3 — Push via Firebase (≈9 d)
 
-- [ ] **E27-19** `P0` `1d` Firebase env group in `lib/env.ts`, runtime web-config delivery, gitleaks rule, self-hoster setup guide with screenshots
-- [ ] **E27-20** `P0` `1.5d` `server/push/fcm.ts`: JWT signing, token cache, send, error classification; unit tests with a mocked token endpoint
-- [ ] **E27-21** `P0` `1.5d` `public/sw.js` push, notificationclick, focused-window message, app badge. First verify the FCM data-message shape in Chrome, Firefox and installed Safari
-- [ ] **E27-22** `P0` `1.5d` Enable flow: gesture-only permission, lazy `firebase/messaging`, token register/refresh/delete, iOS install guidance, CSP additions, bundle budget unchanged for other routes
-- [ ] **E27-23** `P0` `1d` Devices list, test push, delivery log; sign-out and session revoke remove devices; demo refusal
-- [ ] **E27-24** `P0` `1.5d` Outbox drain: retries with backoff, quiet-hours deferral with supersede-drop, collapse tags, 20/hour cap
+- [x] **E27-19** `P0` `1d` Firebase env group in `lib/env.ts`, runtime web-config delivery, gitleaks rule, self-hoster setup guide with screenshots
+- [x] **E27-20** `P0` `1.5d` `server/push/fcm.ts`: JWT signing, token cache, send, error classification; unit tests with a mocked token endpoint
+- [x] **E27-21** `P0` `1.5d` `public/sw.js` push, notificationclick, focused-window message, app badge. First verify the FCM data-message shape in Chrome, Firefox and installed Safari — **done in 1.1.0** except the app badge; not verified on a real FCM message.
+- [x] **E27-22** `P0` `1.5d` Enable flow: gesture-only permission, lazy `firebase/messaging`, token register/refresh/delete, iOS install guidance, CSP additions, bundle budget unchanged for other routes
+- [x] **E27-23** `P0` `1d` Devices list, test push, delivery log; sign-out and session revoke remove devices; demo refusal
+- [x] **E27-24** `P0` `1.5d` Outbox drain: retries with backoff, quiet-hours deferral with supersede-drop, collapse tags, 20/hour cap
 - [ ] **E27-25** `P1` `1d` End-to-end verification on a real phone (Android Chrome and an installed iOS PWA) and a desktop, against the dev Firefly: each Phase 2 kind produced and clicked through
 
 ### Phase 4 — Richer events (≈9 d)
 
-- [ ] **E27-26** `P1` `2.5d` Firefly webhooks (§8): verify signature and payload shape live first, then opt-in registration, sealed secret, receiver, clean-up on removal
-- [ ] **E27-27** `P1` `1.5d` Weekly and monthly digests from the report functions
-- [ ] **E27-28** `P1` `1d` Security kinds from `recordAudit` (new sign-in on a device and IP pair not seen in 90 days, password, MFA, recovery codes)
-- [ ] **E27-29** `P1` `0.5d` Connection recovered (resolves the failing alert), version changed
-- [ ] **E27-30** `P2` `1d` Uncategorised backlog, reconcile due, recurrence ending, bill ending, budget with no limit
-- [ ] **E27-31** `P2` `1.5d` Duplicate-suspected and unusual-spend detectors
-- [ ] **E27-32** `P2` `0.5d` `fx.rate_missing`, `admin.user_signed_up`, `budget.period_summary`
+- [x] **E27-26** `P1` `2.5d` Firefly webhooks (§8): verify signature and payload shape live first, then opt-in registration, sealed secret, receiver, clean-up on removal
+- [x] **E27-27** `P1` `1.5d` Weekly and monthly digests from the report functions
+- [x] **E27-28** `P1` `1d` Security kinds from `recordAudit` (new sign-in on a device and IP pair not seen in 90 days, password, MFA, recovery codes)
+- [x] **E27-29** `P1` `0.5d` Connection recovered (resolves the failing alert), version changed
+- [x] **E27-30** `P2` `1d` Uncategorised backlog, reconcile due, recurrence ending, bill ending, budget with no limit
+- [x] **E27-31** `P2` `1.5d` Duplicate-suspected and unusual-spend detectors
+- [x] **E27-32** `P2` `0.5d` `fx.rate_missing`, `admin.user_signed_up`, `budget.period_summary`
 
 ### Phase 5 — Other channels and clients (≈3 d)
 
-- [ ] **E27-33** `P2` `1.5d` Email channel through `server/mail` for digests and security kinds, with a one-click unsubscribe per kind
+- [x] **E27-33** `P2` `1.5d` Email channel through `server/mail` for digests and security kinds, with a one-click unsubscribe per kind
 - [ ] **E27-34** `P2` `1d` Expo registration via `/api/v1/me/push-devices` (ties to E26-17); `platform` android/ios
-- [ ] **E27-35** `P2` `0.5d` Move E14-13 scheduled reports onto the scheduler and restore the "Scheduled" nav entry
+- [x] **E27-35** `P2` `0.5d` Move E14-13 scheduled reports onto the scheduler and restore the "Scheduled" nav entry — **done in 1.1.0** as a per-report control on the builder, without a separate nav entry.
 
 **Total ≈ 44 ideal days** (about 12–13 weeks for one engineer at 70 % focus). Phases 0–2 (~23 d)
 fix the inbox and create alerts without a page visit, with no Firebase dependency.

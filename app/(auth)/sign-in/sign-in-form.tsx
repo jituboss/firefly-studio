@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { signInAction, type ActionState } from '@/server/auth/actions';
 import { Input, Label } from '@/components/ui/input';
+import { PasskeyButton } from '@/components/auth/passkey-button';
 import { FormMessage, SubmitButton } from '@/components/auth/form-shell';
 
 function Submit() {
@@ -23,42 +24,45 @@ export function SignInForm({
   const [state, action] = useActionState<ActionState, FormData>(signInAction, {});
 
   return (
-    <form action={action} className="space-y-4">
-      {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
+    <>
+      <form action={action} className="space-y-4">
+        {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          defaultValue={defaultEmail}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
-          <Link
-            href="/forgot-password"
-            className="text-muted-foreground text-xs underline underline-offset-4"
-          >
-            Forgot?
-          </Link>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            defaultValue={defaultEmail}
+          />
         </div>
-        <Input
-          id="password"
-          name="password"
-          defaultValue={defaultPassword}
-          type="password"
-          required
-          autoComplete="current-password"
-        />
-      </div>
 
-      <Submit />
-    </form>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="text-muted-foreground text-xs underline underline-offset-4"
+            >
+              Forgot?
+            </Link>
+          </div>
+          <Input
+            id="password"
+            name="password"
+            defaultValue={defaultPassword}
+            type="password"
+            required
+            autoComplete="current-password"
+          />
+        </div>
+
+        <Submit />
+      </form>
+      <PasskeyButton step="sign-in" />
+    </>
   );
 }

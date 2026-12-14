@@ -30,10 +30,20 @@ export interface MfaState {
   recoveryCodes?: string[];
 }
 
-export async function beginMfaAction(_prev: MfaState, _formData: FormData): Promise<MfaState> {
+/** Enrolling binds a new factor to the account, so it re-authenticates too. */
+export async function beginMfaAction(_prev: MfaState, formData: FormData): Promise<MfaState> {
   const beginMfaActionRefusal = await demoRefusal('changeCredentials');
   if (beginMfaActionRefusal) return { error: beginMfaActionRefusal };
   const session = await requireSession();
+
+  const limit = await consumeRateLimit(`reauth:${session.user.id}`, 5, 15 * 60_000);
+  if (!limit.allowed) return { error: 'Too many attempts. Wait a few minutes and try again.' };
+  const digest = session.user.passwordHash;
+  const password = String(formData.get('password') ?? '');
+  if (!digest || !(await verifyPassword(digest, password))) {
+    return { error: 'That password is not correct.' };
+  }
+
   const result = await beginTotpEnrolment(session.user.id, session.user.email);
   if ('error' in result) return { error: result.error };
   return { secret: result.secret, uri: result.uri };

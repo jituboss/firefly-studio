@@ -5,7 +5,7 @@ import { fireflyConnections, connectionPublicColumns } from '@/server/db/schema'
 import { getConnectionToken, recordConnectionCheck } from '@/server/connections';
 import { probeInstance } from '@/server/firefly/probe';
 import { FireflyRequestError } from '@/server/firefly/client';
-import { createNotification } from '@/server/notifications';
+import { notify, resolveByKey } from '@/server/notifications/service';
 import { purgeConnectionNamespace } from '@/server/firefly/cache';
 import { logger } from '@/lib/logger';
 
@@ -93,14 +93,26 @@ export async function checkConnectionHealth(
   // Notify only on the TRANSITION into failure. Firing every hour while a
   // connection stays broken would bury the inbox and train people to ignore it.
   if (changed && status !== 'ok') {
-    await createNotification(userId, 'connection_failing', {
+    await notify({
+      userId,
       connectionId,
-      label: row.label,
-      status,
-      error: error ?? null,
+      kind: 'connection.failing',
+      payload: { connectionId, label: row.label, status },
+      dedupeKey: `connection.failing:${connectionId}:${Date.now()}`,
     });
     // Stale cached responses would keep a broken connection looking healthy.
     await purgeConnectionNamespace(connectionId);
+  }
+
+  if (changed && status === 'ok' && previous !== 'pending') {
+    await resolveByKey(userId, `connection.failing:${connectionId}:`);
+    await notify({
+      userId,
+      connectionId,
+      kind: 'connection.recovered',
+      payload: { label: row.label },
+      dedupeKey: `connection.recovered:${connectionId}:${Date.now()}`,
+    });
   }
 
   return { connectionId, status, changed };

@@ -94,7 +94,7 @@ export function PreferencesForm({ preferences }: { preferences: AppPreferences }
           </Select>
         </Field>
 
-        <Field label="Regional format" hint="How dates and chart labels are written.">
+        <Field label="Regional format" hint="How dates and amounts are written.">
           <Label htmlFor="locale">Regional format</Label>
           <Select id="locale" name="locale" defaultValue={preferences.locale}>
             {REGIONAL_FORMATS.map((entry) => (
@@ -133,6 +133,12 @@ export function PreferencesForm({ preferences }: { preferences: AppPreferences }
           defaultChecked={preferences.reducedMotion}
           label="Reduce motion"
           hint="Turns off transitions and animation. Your system setting already does this — use it to reduce motion on a device that does not."
+        />
+        <Toggle
+          name="highContrast"
+          defaultChecked={preferences.highContrast}
+          label="High contrast"
+          hint="Stronger text and borders. Also follows your system's increased-contrast setting."
         />
       </div>
 

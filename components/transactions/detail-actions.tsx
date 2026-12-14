@@ -2,7 +2,7 @@
 
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
-import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Trash2, Repeat } from 'lucide-react';
 import { ConfirmButton } from '@/components/ui/confirm';
 import {
   deleteTransactionAction,
@@ -49,6 +49,13 @@ export function TransactionDetailActions({
       </form>
 
       <ConvertDialog id={id} splits={splits} />
+
+      <Button variant="outline" size="sm" asChild>
+        <Link href={`/recurring/new?from=${encodeURIComponent(id)}`}>
+          <Repeat className="size-4" aria-hidden="true" />
+          Make recurring
+        </Link>
+      </Button>
 
       <form action={deleteTransactionAction} className="ml-auto">
         <input type="hidden" name="id" value={id} />

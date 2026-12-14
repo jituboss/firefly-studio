@@ -532,6 +532,9 @@ export async function commitChunk(batch: Batch): Promise<Progress> {
   if (progress.finished) {
     status = 'done';
     await save(batch.id, { results, status, completedAt: new Date() });
+    // E18-04 — tell Firefly the batch is over, so it does its after-batch work
+    // once. Older instances do not have the endpoint; the import is done either way.
+    await fireflyWrite('/v1/batch/finish', 'POST').catch(() => undefined);
     const { connectionId } = await owner();
     await invalidateTags(connectionId, TOUCHED);
   } else {

@@ -8,6 +8,45 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.1.0] - 2026-12-14
+
+**This release migrates the database.** Back up before upgrading
+([docs/BACKUP.md](docs/BACKUP.md)); going back to 1.0.0 afterwards means restoring
+that backup. No new setting is required. Notification checks now run inside the app
+every few minutes by default (`SCHEDULER`).
+
+### Added
+
+- **Notifications:** an inbox and bell for upcoming and overdue bills, budgets,
+  low balances, large transactions, sign-ins and more, with per-kind settings,
+  quiet hours, weekly and monthly summaries and email with one-click unsubscribe.
+  Optional push to your devices ([docs/PUSH.md](docs/PUSH.md)) and optional
+  instant updates through a Firefly III webhook.
+- **Passkeys**, to sign in or in place of a two-factor code. They need HTTPS and a
+  hostname (or `localhost`).
+- **Change password** under Settings → Security.
+- Cash-flow forecast widget, savings projection, year in review, tag map and a
+  currency's "used by" list.
+- Rapid entry for expenses, with entries made offline sent when you reconnect.
+- Rule templates, and rule duplicate, export and import.
+- Move money between budgets; arrange and colour accounts; suggested category from
+  the payee's history; turn a transaction into a recurring one; email a saved
+  report on a schedule (as a link, not a PDF).
+- High-contrast option, a Firefly cron trigger for instance owners, an importer
+  guide, and optional OpenTelemetry tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+
+### Changed
+
+- Amounts follow your regional format. Choose it under Settings → Preferences.
+- A new "Cash-flow forecast" widget appears at the end of your dashboard. Hide it
+  under Customize.
+
+### Security
+
+- Turning on two-factor asks for your password again.
+- Request bodies on the Capture, agent and MCP endpoints are cut off at their limit
+  instead of being read in full first.
+
 ## [1.0.0] - 2026-12-13
 
 The first stable release. Upgrading from 0.24.x needs no database migration and no new setting.

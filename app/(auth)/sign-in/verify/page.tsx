@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { readMfaChallenge } from '@/server/auth/mfa';
 import { AuthShell } from '@/components/auth/form-shell';
 import { VerifyMfaForm } from './verify-form';
+import { PasskeyButton } from '@/components/auth/passkey-button';
+import { listPasskeys } from '@/server/auth/passkeys';
 
 export const metadata: Metadata = { title: 'Two-factor code' };
 
@@ -29,6 +31,7 @@ export default async function VerifyMfaPage() {
       }
     >
       <VerifyMfaForm />
+      {(await listPasskeys(userId)).length > 0 ? <PasskeyButton step="second-factor" /> : null}
     </AuthShell>
   );
 }

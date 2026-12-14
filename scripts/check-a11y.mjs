@@ -46,6 +46,13 @@ const APP_PAGES = [
   '/settings/preferences',
   '/settings/security',
   '/settings/connections',
+  '/settings/notifications',
+  '/notifications',
+  '/transactions/rapid',
+  '/transactions/new',
+  '/reports/custom',
+  '/year-in-review',
+  '/tags/map',
 ];
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];

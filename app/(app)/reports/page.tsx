@@ -87,6 +87,12 @@ const REPORTS = [
     icon: Sparkles,
     blurb: 'Pick a metric, a dimension and a chart type. Save it and pin it.',
   },
+  {
+    href: '/year-in-review',
+    label: 'Year in review',
+    icon: Sparkles,
+    blurb: 'One year in a few figures, with a card you can save.',
+  },
 ];
 
 export default async function ReportsOverviewPage({

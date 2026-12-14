@@ -79,6 +79,19 @@ const serverSchema = z.object({
   // an outbound-request amplifier.
   CRON_SECRET: z.string().min(16).optional(),
 
+  /**
+   * E27 — who drives the notification tick: a timer in this process, an outside
+   * cron calling /api/cron/notifications, or nobody.
+   */
+  SCHEDULER: z.enum(['inprocess', 'external', 'off']).default('inprocess'),
+
+  // E27 — push through Firebase Cloud Messaging. All of these or none.
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_WEB_API_KEY: z.string().optional(),
+  FIREBASE_WEB_APP_ID: z.string().optional(),
+  FIREBASE_MESSAGING_SENDER_ID: z.string().optional(),
+  FIREBASE_VAPID_PUBLIC_KEY: z.string().optional(),
+
   // A Firefly III instance this deployment operates on its users' behalf.
   // Setting MANAGED_FIREFLY_URL is what offers the "managed" choice during
   // onboarding; without it the app only ever connects to instances a user
@@ -156,6 +169,18 @@ function assertMailConfigured(env: ServerEnv): void {
   if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL && !env.SMTP_HOST) {
     throw new Error(
       '\nMAIL_TRANSPORT=smtp requires SMTP_URL, or SMTP_HOST (plus SMTP_PORT/USER/PASSWORD).\n',
+    );
+  }
+  const firebase = [
+    env.FIREBASE_SERVICE_ACCOUNT_JSON,
+    env.FIREBASE_WEB_API_KEY,
+    env.FIREBASE_WEB_APP_ID,
+    env.FIREBASE_MESSAGING_SENDER_ID,
+    env.FIREBASE_VAPID_PUBLIC_KEY,
+  ];
+  if (firebase.some(Boolean) && !firebase.every(Boolean)) {
+    throw new Error(
+      '\nPush needs all five FIREBASE_* variables, or none of them (docs/PUSH.md).\n',
     );
   }
   if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {

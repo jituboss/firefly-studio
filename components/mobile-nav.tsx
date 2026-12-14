@@ -33,6 +33,7 @@ import {
   Wallet,
   Workflow,
   X,
+  Bell,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -94,6 +95,7 @@ const ICONS: Record<NavDestinationId, React.ComponentType<{ className?: string }
   categories: Shapes,
   bills: Receipt,
   'piggy-banks': PiggyBank,
+  notifications: Bell,
 };
 
 /** Everything reachable from More — including the two slot destinations, which a user may swap out. */

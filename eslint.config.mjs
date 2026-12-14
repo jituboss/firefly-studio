@@ -21,6 +21,7 @@ const eslintConfig = [
       // variable in a probe blocks the build of the thing being probed.
       'tmp/**',
       'coverage/**',
+      'storybook-static/**',
       'dist/**',
       'next-env.d.ts',
     ],

@@ -13,9 +13,11 @@ export interface CspOptions {
   nonce: string;
   /** Development needs eval for React Fast Refresh; production must not have it. */
   dev?: boolean;
+  /** Push is configured, so the browser must be able to register with Firebase. */
+  push?: boolean;
 }
 
-export function buildCsp({ nonce, dev = false }: CspOptions): string {
+export function buildCsp({ nonce, dev = false, push = false }: CspOptions): string {
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
 
@@ -44,7 +46,13 @@ export function buildCsp({ nonce, dev = false }: CspOptions): string {
 
     // Same-origin only. Sentry, when configured, is tunnelled through
     // /monitoring precisely so this does not need a third-party host.
-    'connect-src': ["'self'"],
+    'connect-src': push
+      ? [
+          "'self'",
+          'https://fcmregistrations.googleapis.com',
+          'https://firebaseinstallations.googleapis.com',
+        ]
+      : ["'self'"],
 
     // The PDF lightbox renders an <iframe src={objectUrl}>.
     'frame-src': ["'self'", 'blob:'],

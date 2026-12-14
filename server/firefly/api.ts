@@ -224,6 +224,8 @@ export async function fireflyWrite<T>(
     tags.push('summary', 'insight', 'charts');
   }
   await invalidateTags(connection.id, tags);
+  const { afterLedgerWrite } = await import('@/server/notifications/after-write');
+  await afterLedgerWrite(connection.id, method, path, result);
 
   return result;
 }

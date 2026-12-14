@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readTextCapped } from '@/lib/read-body';
 import { dispatch } from '@/server/agent/dispatch';
 import { appVersion } from '@/server/version';
 import {
@@ -68,8 +69,8 @@ async function answer(request: Request, message: RpcRequest) {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const text = await request.text();
-  if (text.length > MAX_BODY) {
+  const text = await readTextCapped(request, MAX_BODY);
+  if (text === null) {
     return NextResponse.json(rpcError(null, -32600, 'Request too large'), {
       status: 413,
       headers: HEADERS,

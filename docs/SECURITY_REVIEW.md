@@ -45,20 +45,33 @@ it is **not** an independent penetration test.
 
 ## Accepted gaps
 
-- There is no "change password" screen; a signed-in user uses the reset link,
-  which needs working mail.
-- Enrolling two-factor does not ask for the password again.
-- No passkeys or hardware keys.
+Closed in 1.1.0: change password, password re-entry when turning on two-factor,
+passkeys, and size limits on the Capture, agent and MCP endpoints.
+
 - The sign-in limit counts per address, so someone can lock a known address out
   for 15 minutes. Without `ACCESS_LOG_TRUST_PROXY=true` behind a proxy, all
   clients also share one per-IP bucket.
-- Capture, agent and MCP endpoints read the whole body before checking its
-  length. Set a body-size limit on your reverse proxy.
 - The console mail transport writes sign-in links to the log.
 - The breached-password check is off unless `PASSWORD_BREACH_CHECK=true`.
 - Two-factor secrets are encrypted but not bound to their row.
 - A few moderate dependency advisories are accepted, each explained in
   `pnpm-workspace.yaml`.
+
+## Added in 1.1.0
+
+Not part of the 1.0.0 review, and reviewed only by their author:
+
+| Surface            | What protects it                                                          |
+| ------------------ | ------------------------------------------------------------------------- |
+| Passkeys           | Password to add or remove; one-time challenge; user verification required |
+| Firefly webhook    | Off until enabled; HMAC signature and age check; the body is not trusted  |
+| Unsubscribe link   | Signed; only turns one kind of email off; a visit alone changes nothing   |
+| Notification cron  | 404 without `CRON_SECRET`                                                 |
+| Push device tokens | Tied to a session; revoking it silences the device                        |
+
+A passkey signs in without a two-factor code, because it is already two factors.
+Resetting a forgotten password does not remove passkeys: check the list under
+Settings → Security after recovering an account.
 
 ## Probed on a running stack
 

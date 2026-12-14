@@ -5,6 +5,7 @@
  */
 export const sealContext = {
   mfaSecret: 'mfa:totp',
+  webhookSecret: (connectionId: string) => `connection:${connectionId}:webhook`,
   connectionToken: (connectionId: string) => `connection:${connectionId}:token`,
   managedPassword: (rowId: string) => `managed-firefly:${rowId}:password`,
   ingestMessage: (messageId: string) => `ingest-message:${messageId}:raw`,

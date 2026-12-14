@@ -85,6 +85,20 @@
       "when": 1797150350238,
       "tag": "0011_transaction_history",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797220142372,
+      "tag": "0012_yummy_la_nuit",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797222954546,
+      "tag": "0013_dusty_thunderbolts",
+      "breakpoints": true
     }
   ]
 }

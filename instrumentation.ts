@@ -12,6 +12,30 @@ export async function register() {
 
   await import('./sentry.server.config');
 
+  // E1-15 — tracing, only when an OTLP collector has been named. Unset, nothing
+  // is loaded and nothing is sent.
+  if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) {
+    const { registerOTel } = await import('@vercel/otel');
+    const { scrubTraceValue } = await import('@/lib/trace-scrub');
+    registerOTel({
+      serviceName: process.env.OTEL_SERVICE_NAME ?? 'firefly-studio',
+      spanProcessors: [
+        {
+          forceFlush: () => Promise.resolve(),
+          shutdown: () => Promise.resolve(),
+          onStart: () => {},
+          onEnd: (span) => {
+            (span as { name: string }).name = scrubTraceValue(span.name);
+            for (const [key, value] of Object.entries(span.attributes)) {
+              if (typeof value === 'string') span.attributes[key] = scrubTraceValue(value);
+            }
+          },
+        },
+        'auto',
+      ],
+    });
+  }
+
   const { getEnv } = await import('@/lib/env');
   const { logger } = await import('@/lib/logger');
   const { initObservability } = await import('@/server/observability');
@@ -34,6 +58,16 @@ export async function register() {
   ) {
     const { startCaptureSweeper } = await import('@/server/ingest/sweeper');
     startCaptureSweeper();
+  }
+
+  // E27 — the notification tick.
+  if (
+    process.env.NEXT_RUNTIME === 'nodejs' &&
+    env.SCHEDULER === 'inprocess' &&
+    (env.NODE_ENV === 'production' || process.env.SCHEDULER === 'inprocess')
+  ) {
+    const { startScheduler } = await import('@/server/jobs/scheduler');
+    startScheduler();
   }
 
   logger.info(

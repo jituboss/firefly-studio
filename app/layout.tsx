@@ -60,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       className={inter.variable}
       data-hide-balances={preferences.hideBalances ? 'true' : undefined}
       data-reduced-motion={preferences.reducedMotion ? 'true' : undefined}
+      data-high-contrast={preferences.highContrast ? 'true' : undefined}
     >
       <body>
         <ThemeProvider

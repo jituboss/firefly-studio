@@ -29,7 +29,10 @@ export const AUDIT_LABELS: Record<string, string> = {
   'auth.email_verified': 'Email address confirmed',
   'auth.verification_resent': 'Confirmation email resent',
   'auth.password_reset.requested': 'Password reset requested',
-  'auth.password_reset.completed': 'Password changed',
+  'auth.password_reset.completed': 'Password reset',
+  'auth.password.changed': 'Password changed',
+  'auth.passkey.added': 'Passkey added',
+  'auth.passkey.removed': 'Passkey removed',
   'auth.mfa.enabled': 'Two-factor turned on',
   'auth.mfa.disabled': 'Two-factor turned off',
   'auth.mfa.challenged': 'Two-factor code requested',
@@ -45,6 +48,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   'connection.token_rotated': 'Firefly token replaced',
   'firefly.destroy': 'Firefly data destroyed',
   'firefly.destroy_failed': 'Firefly data destruction failed',
+  'firefly.cron_run': 'Ran Firefly scheduled jobs',
   'proxy.guarded_call': 'Guarded Firefly endpoint called',
   // Administration. Every one of these is one account acting on another, which
   // is exactly the class of event an operator is scanning this table for.

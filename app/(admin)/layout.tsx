@@ -1,8 +1,9 @@
 import { AppShell } from '@/components/app-shell';
+import { NumberLocaleProvider } from '@/components/ui/money-text';
 import { appVersion } from '@/server/version';
 import { requireAdmin } from '@/server/auth/roles';
 import { listConnections } from '@/server/connections';
-import { listUnreadNotifications } from '@/server/notifications';
+import { bellData } from '@/server/notifications/inbox';
 import { mobileNavProps } from '@/server/mobile-nav';
 
 /**
@@ -28,25 +29,28 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const [connections, notifications] = await Promise.all([
     listConnections(session.user.id),
-    listUnreadNotifications(session.user.id),
+    bellData(session.user.id),
   ]);
 
   return (
-    <AppShell
-      userName={session.user.displayName ?? session.user.email}
-      connections={connections.map((entry) => ({
-        id: entry.id,
-        label: entry.label,
-        status: entry.status,
-        isDefault: entry.isDefault,
-      }))}
-      notifications={notifications}
-      mobileNav={await mobileNavProps(session.user, connections)}
-      version={appVersion()}
-      isDemo={session.user.isDemo}
-      isAdmin
-    >
-      {children}
-    </AppShell>
+    <NumberLocaleProvider locale={session.user.locale}>
+      <AppShell
+        userName={session.user.displayName ?? session.user.email}
+        connections={connections.map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          status: entry.status,
+          isDefault: entry.isDefault,
+        }))}
+        notifications={notifications.items}
+        unread={notifications.unread}
+        mobileNav={await mobileNavProps(session.user, connections)}
+        version={appVersion()}
+        isDemo={session.user.isDemo}
+        isAdmin
+      >
+        {children}
+      </AppShell>
+    </NumberLocaleProvider>
   );
 }

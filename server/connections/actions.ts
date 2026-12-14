@@ -1,5 +1,6 @@
 'use server';
 
+import { disableWebhook } from '@/server/notifications/webhooks';
 import { revalidatePath } from 'next/cache';
 import { eq } from 'drizzle-orm';
 import { db } from '@/server/db';
@@ -144,6 +145,10 @@ export async function deleteConnectionAction(formData: FormData): Promise<void> 
   await assertDemoAllowed('manageConnections');
   const session = await requireSession();
   const connectionId = String(formData.get('connectionId') ?? '');
+  // While the token is still here: take our webhook out of their Firefly.
+  if ((await listConnections(session.user.id)).some((entry) => entry.id === connectionId)) {
+    await disableWebhook(connectionId);
+  }
   await deleteConnection(session.user.id, connectionId);
   await recordAudit({
     userId: session.user.id,

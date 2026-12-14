@@ -17,6 +17,11 @@ Migrations only go forward. There are no "down" scripts.
 3. Upgrade to an exact version tag rather than `latest`, so there is something
    to go back to.
 
+## 1.1.0
+
+Migrations `0012` and `0013` add tables and columns and rename stored notification
+kinds. To go back to 1.0.0, restore the backup taken before upgrading.
+
 ## The new version will not start
 
 ```bash

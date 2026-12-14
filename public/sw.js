@@ -126,3 +126,47 @@ self.addEventListener('message', (event) => {
     event.waitUntil(caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n)))));
   }
 });
+
+/**
+ * E27 — push. Messages are data-only, so this decides what is shown. The
+ * payload is displayed and dropped: nothing from it is stored.
+ */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    const json = event.data ? event.data.json() : {};
+    data = json.data ?? json;
+  } catch {
+    return;
+  }
+  if (!data.title) return;
+  // Only ever an app path: a push must not be able to open somewhere else.
+  const url = /^\/notifications\/[0-9a-f-]{36}\/open$/i.test(data.url)
+    ? data.url
+    : '/notifications';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      windows.forEach((client) => client.postMessage({ type: 'notification' }));
+      // Always shown: browsers revoke the subscription of a worker that stays silent.
+      return self.registration.showNotification(data.title, {
+        body: data.body || undefined,
+        tag: data.tag || undefined,
+        icon: '/apple-icon.png',
+        data: { url },
+      });
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url ?? '/notifications';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => 'focus' in client);
+      if (!open) return self.clients.openWindow(url);
+      return open.focus().then((client) => client.navigate(url));
+    }),
+  );
+});

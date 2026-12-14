@@ -39,6 +39,13 @@ regex = '''(?i)MANAGED_FIREFLY_ADMIN_PASSWORD\s*[:=]\s*['"]?[^\s'"#$][^\s'"#]{7,
 path = '''(\.env.*|.*\.env|docker-compose.*\.ya?ml|.*/docker-compose.*\.ya?ml)$'''
 tags = ["password", "firefly"]
 
+[[rules]]
+id = "firebase-service-account"
+description = "FIREBASE_SERVICE_ACCOUNT_JSON with a real value"
+# The key file base64-encoded: hundreds of characters where a placeholder is none.
+regex = '''FIREBASE_SERVICE_ACCOUNT_JSON\s*[:=]\s*['"]?[A-Za-z0-9+/]{200,}={0,2}'''
+tags = ["key", "firebase"]
+
 [allowlist]
 description = "Documented placeholders, fixtures and the lockfile"
 paths = [

@@ -350,6 +350,9 @@ export default async function TransactionsPage({
             />
             {/* Next to Add, with a label on every screen that has the room: this
                 is how most people will first bring a spreadsheet in. */}
+            <Button asChild variant="ghost" size="sm" className="max-lg:hidden">
+              <Link href="/transactions/rapid">Rapid entry</Link>
+            </Button>
             <Button asChild variant="outline" size="sm" className="max-sm:hidden">
               <Link href="/transactions/import">
                 <FileSpreadsheet className="text-income size-4" aria-hidden="true" />

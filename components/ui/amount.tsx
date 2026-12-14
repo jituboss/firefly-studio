@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { describeMoney, formatMoney, isNegative, isZero, type MoneyInput } from '@/lib/money';
+import { isNegative, isZero, toDecimal, type MoneyInput } from '@/lib/money';
+import { MoneyText } from '@/components/ui/money-text';
 
 /**
  * E21-02 — the money primitive.
@@ -60,7 +61,7 @@ const sizeClasses = {
 export function Amount({
   value,
   currency,
-  locale = 'en-US',
+  locale,
   decimalPlaces = 2,
   tone = 'auto',
   showSign,
@@ -78,15 +79,6 @@ export function Amount({
 
   const withSign = showSign ?? tone === 'auto';
 
-  const formatted = formatMoney(value, {
-    currency,
-    locale,
-    decimalPlaces,
-    compact,
-    // `exceptZero` keeps a bare 0 from rendering as "+0".
-    signDisplay: withSign ? 'exceptZero' : 'auto',
-  });
-
   return (
     <span
       data-slot="amount"
@@ -98,10 +90,15 @@ export function Amount({
       )}
       {...props}
     >
-      {/* The visible glyph is inside the formatted string via signDisplay; this
-          label is what a screen reader announces instead of a bare minus sign. */}
-      <span aria-hidden="true">{formatted}</span>
-      <span className="sr-only">{describe ?? describeMoney(value, currency, locale)}</span>
+      <MoneyText
+        value={toDecimal(value).toFixed()}
+        currency={currency}
+        locale={locale}
+        decimalPlaces={decimalPlaces}
+        signed={withSign}
+        compact={compact}
+        describe={describe}
+      />
     </span>
   );
 }

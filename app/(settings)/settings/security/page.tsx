@@ -14,9 +14,16 @@ import { formatDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { DeleteAccountPanel, RevokeOthersButton, RevokeSessionButton } from './security-panels';
+import {
+  ChangePasswordForm,
+  DeleteAccountPanel,
+  RevokeOthersButton,
+  RevokeSessionButton,
+} from './security-panels';
 import { AuditFilter } from './audit-filter';
 import { MfaPanel } from './mfa-panel';
+import { PasskeyPanel } from './passkey-panel';
+import { listPasskeys } from '@/server/auth/passkeys';
 import { renderQrAction } from './qr-action';
 
 export const metadata: Metadata = { title: 'Security' };
@@ -49,6 +56,7 @@ export default async function SecurityPage({
     getMfaStatus(session.user.id),
   ]);
 
+  const passkeys = await listPasskeys(session.user.id);
   const { timezone, locale } = session.user;
   const otherCount = activeSessions.filter((entry) => !entry.current).length;
 
@@ -60,6 +68,13 @@ export default async function SecurityPage({
           Where you are signed in, what has happened on your account, and how to close it.
         </p>
       </header>
+
+      <Card className="min-w-0">
+        <CardContent className="min-w-0 space-y-4 p-5">
+          <h2 className="text-sm font-medium">Password</h2>
+          <ChangePasswordForm />
+        </CardContent>
+      </Card>
 
       {/* E2-06 — two-factor authentication */}
       <Card className="min-w-0">
@@ -74,6 +89,27 @@ export default async function SecurityPage({
             </p>
           </div>
           <MfaPanel status={mfa} qrFor={renderQrAction} />
+        </CardContent>
+      </Card>
+
+      {/* E2-07 — passkeys */}
+      <Card className="min-w-0">
+        <CardContent className="min-w-0 space-y-4 p-5">
+          <div className="min-w-0">
+            <h2 className="text-sm font-medium">Passkeys</h2>
+            <p className="text-muted-foreground text-xs">
+              Sign in with your fingerprint, face or device PIN. With two-factor on, a passkey can
+              also stand in for the code.
+            </p>
+          </div>
+          <PasskeyPanel
+            keys={passkeys.map((key) => ({
+              id: key.id,
+              name: key.name,
+              added: formatDate(key.createdAt, { timezone, locale }),
+              used: key.lastUsedAt ? formatDate(key.lastUsedAt, { timezone, locale }) : null,
+            }))}
+          />
         </CardContent>
       </Card>
 

@@ -81,6 +81,18 @@ services:
       # E2-24 — set to enable /api/cron/health for a real cron driver. Unset,
       # the endpoint 404s and the app falls back to opportunistic checks.
       CRON_SECRET: ${CRON_SECRET:-}
+      # E27 — who runs the notification tick: this process, or your own cron
+      # calling /api/cron/notifications.
+      SCHEDULER: ${SCHEDULER:-inprocess}
+      # E27 — push notifications; all five or none. See docs/PUSH.md.
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:-}
+      FIREBASE_WEB_APP_ID: ${FIREBASE_WEB_APP_ID:-}
+      FIREBASE_MESSAGING_SENDER_ID: ${FIREBASE_MESSAGING_SENDER_ID:-}
+      FIREBASE_VAPID_PUBLIC_KEY: ${FIREBASE_VAPID_PUBLIC_KEY:-}
+      # E1-15 — tracing, off unless a collector is named.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-firefly-studio}
       # E1-16 — nginx-style access lines on stdout, visible in `docker logs`.
       # On unless explicitly disabled. TRUST_PROXY only when something really
       # is in front: otherwise a visitor can forge x-forwarded-for and write

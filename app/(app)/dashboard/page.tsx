@@ -45,6 +45,7 @@ import {
   UpcomingBills,
   WidgetCard,
 } from '@/components/dashboard/widgets';
+import { ForecastWidget } from '@/components/dashboard/forecast';
 import { HideBalancesToggle } from '@/components/hide-balances';
 import { ErrorState } from '@/components/error-state';
 import { classifyError } from '@/lib/error-taxonomy';
@@ -320,6 +321,18 @@ export default async function DashboardPage({
             rateTable={rateTable}
           />
         </WidgetCard>
+      ),
+    },
+    {
+      id: 'forecast',
+      node: (
+        <ForecastWidget
+          accounts={accounts.data}
+          currency={currency}
+          today={toApiDate(now(session.user.timezone), session.user.timezone)}
+          timezone={session.user.timezone}
+          locale={session.user.locale}
+        />
       ),
     },
   ];

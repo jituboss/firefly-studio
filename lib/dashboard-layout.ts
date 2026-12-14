@@ -22,6 +22,7 @@ export const WIDGETS = [
   { id: 'savings', label: 'Savings goals', span: 'half' },
   { id: 'budgets', label: 'Budget progress', span: 'half' },
   { id: 'pinned', label: 'Pinned reports', span: 'half' },
+  { id: 'forecast', label: 'Cash-flow forecast', span: 'half' },
 ] as const;
 
 export type WidgetId = (typeof WIDGETS)[number]['id'];
@@ -51,6 +52,7 @@ export const PRESETS = [
       'net-worth',
       'savings',
       'pinned',
+      'forecast',
     ],
     hidden: [],
   },
@@ -68,6 +70,7 @@ export const PRESETS = [
       'recent',
       'bills',
       'pinned',
+      'forecast',
     ],
     hidden: [],
   },
@@ -85,8 +88,9 @@ export const PRESETS = [
       'recent',
       'budgets',
       'bills',
+      'forecast',
     ],
-    hidden: ['budgets', 'bills'],
+    hidden: ['budgets', 'bills', 'forecast'],
   },
   {
     id: 'blank',
@@ -102,8 +106,18 @@ export const PRESETS = [
       'savings',
       'budgets',
       'pinned',
+      'forecast',
     ],
-    hidden: ['net-worth', 'accounts', 'recent', 'categories', 'bills', 'savings', 'budgets'],
+    hidden: [
+      'net-worth',
+      'accounts',
+      'recent',
+      'categories',
+      'bills',
+      'savings',
+      'budgets',
+      'forecast',
+    ],
   },
 ] as const satisfies ReadonlyArray<{
   id: string;

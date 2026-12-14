@@ -31,6 +31,7 @@ describe('parsePreferences', () => {
       defaultLandingPage: '/transactions',
       hideBalances: true,
       reducedMotion: true,
+      highContrast: false,
     });
   });
 

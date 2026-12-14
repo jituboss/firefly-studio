@@ -6,6 +6,8 @@ import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { getRuleGroups } from '@/server/firefly/queries';
 import { RuleBuilder } from '../rule-builder';
+import { ImportRule } from './import-rule';
+import { RULE_TEMPLATES } from '@/lib/rule-templates';
 
 export const metadata: Metadata = { title: 'New rule' };
 
@@ -37,13 +39,20 @@ export default async function NewRulePage({
    * feature is broken.
    */
   const bill = typeof params.bill === 'string' ? params.bill : undefined;
+  const template = RULE_TEMPLATES.find((entry) => entry.id === params.template);
   const prefill = bill
     ? {
         title: `Link ${bill} payments`,
         triggers: [{ type: 'description_contains', value: bill }],
         actions: [{ type: 'link_to_bill', value: bill }],
       }
-    : undefined;
+    : template
+      ? {
+          title: template.title,
+          triggers: [...template.triggers],
+          actions: [...template.actions],
+        }
+      : undefined;
 
   return (
     <div className="mx-auto w-full max-w-2xl min-w-0 space-y-6">
@@ -63,7 +72,28 @@ export default async function NewRulePage({
           </p>
         ) : null}
       </div>
-      <RuleBuilder groups={groups.data} defaultGroupId={group} prefill={prefill} />
+      <nav aria-label="Rule templates" className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Start from:</span>
+        {RULE_TEMPLATES.map((entry) => (
+          <Link
+            key={entry.id}
+            href={`/rules/new?template=${entry.id}`}
+            className="hover:bg-accent rounded-full border px-3 py-1"
+          >
+            {entry.label}
+          </Link>
+        ))}
+      </nav>
+      {/* Keyed so that choosing a template refills the form. */}
+      <RuleBuilder
+        key={template?.id ?? 'blank'}
+        groups={groups.data}
+        defaultGroupId={group}
+        prefill={prefill}
+      />
+      <ImportRule
+        groups={groups.data.map((entry) => ({ id: entry.id, title: entry.attributes.title }))}
+      />
     </div>
   );
 }

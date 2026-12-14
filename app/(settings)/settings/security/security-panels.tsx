@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { FormMessage } from '@/components/auth/form-shell';
 import {
+  changePasswordAction,
   deleteAccountAction,
   revokeOtherSessionsAction,
   revokeSessionAction,
@@ -130,6 +131,35 @@ export function DeleteAccountPanel({ email }: { email: string }) {
           Cancel
         </Button>
       </div>
+    </form>
+  );
+}
+
+export function ChangePasswordForm() {
+  const [state, action] = useActionState<SecurityState, FormData>(changePasswordAction, {});
+  const fields = [
+    ['current', 'Current password', 'current-password'],
+    ['password', 'New password', 'new-password'],
+    ['confirm', 'New password again', 'new-password'],
+  ] as const;
+
+  return (
+    <form action={action} className="max-w-xs space-y-3">
+      {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
+      {state.notice ? <FormMessage tone="notice">{state.notice}</FormMessage> : null}
+      {fields.map(([name, label, autoComplete]) => (
+        <div key={name} className="space-y-1.5">
+          <Label htmlFor={`change-${name}`}>{label}</Label>
+          <Input
+            id={`change-${name}`}
+            name={name}
+            type="password"
+            required
+            autoComplete={autoComplete}
+          />
+        </div>
+      ))}
+      <SubmitButton>Change password</SubmitButton>
     </form>
   );
 }

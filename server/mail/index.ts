@@ -30,6 +30,8 @@ export interface Mail {
   actionUrl?: string;
   /** Label for the action button. Defaults to the subject. */
   actionLabel?: string;
+  /** Sent as a footer link and as RFC 8058 one-click headers. */
+  unsubscribeUrl?: string;
 }
 
 export async function sendMail(mail: Mail): Promise<void> {
@@ -74,6 +76,7 @@ function sendViaConsole(mail: Mail): void {
       '',
       mail.body,
       mail.actionUrl ? `\n ${mail.actionUrl}` : '',
+      mail.unsubscribeUrl ? `\n Stop these emails: ${mail.unsubscribeUrl}` : '',
       '──────────────────────────────────────────────────────────────',
       '',
     ].join('\n'),
@@ -105,6 +108,7 @@ async function sendViaSmtp(mail: Mail): Promise<void> {
     subject: mail.subject,
     text: textBody(mail),
     html: htmlBody(mail),
+    headers: unsubscribeHeaders(mail),
   });
 }
 
@@ -124,6 +128,7 @@ async function sendViaResend(mail: Mail): Promise<void> {
       subject: mail.subject,
       text: textBody(mail),
       html: htmlBody(mail),
+      headers: unsubscribeHeaders(mail),
     }),
     signal: AbortSignal.timeout(15_000),
   });
@@ -136,8 +141,22 @@ async function sendViaResend(mail: Mail): Promise<void> {
 
 // --- rendering ---------------------------------------------------------------
 
+const unsubscribeHeaders = (mail: Mail): Record<string, string> | undefined =>
+  mail.unsubscribeUrl
+    ? {
+        'List-Unsubscribe': `<${mail.unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      }
+    : undefined;
+
 const textBody = (mail: Mail): string =>
-  mail.actionUrl ? `${mail.body}\n\n${mail.actionUrl}\n` : `${mail.body}\n`;
+  [
+    mail.body,
+    mail.actionUrl ? `\n${mail.actionUrl}` : '',
+    mail.unsubscribeUrl ? `\nStop these emails: ${mail.unsubscribeUrl}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n') + '\n';
 
 /** Escape before interpolating into the HTML body — the address and the URL
  *  both originate from user input. */
@@ -170,6 +189,11 @@ function htmlBody(mail: Mail): string {
               If the button does not work, paste this into your browser:<br>
               <span style="word-break:break-all">${url}</span>
             </td></tr>`
+          : ''
+      }
+      ${
+        mail.unsubscribeUrl
+          ? `<tr><td style="font-size:12px;padding-top:16px"><a href="${escapeHtml(mail.unsubscribeUrl)}" style="color:#6b7280">Stop these emails</a></td></tr>`
           : ''
       }
     </table>

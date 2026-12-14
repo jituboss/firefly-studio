@@ -102,6 +102,7 @@ export default async function CustomReportPage({
         limit: String(reportConfig.limit),
       })}`,
       isPinned: report.isPinned,
+      schedule: report.scheduleCron ?? '',
     };
   });
 

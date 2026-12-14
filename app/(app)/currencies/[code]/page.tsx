@@ -6,6 +6,7 @@ import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { getCurrency } from '@/server/firefly/queries';
 import { Card, CardContent } from '@/components/ui/card';
+import { CurrencyUsage } from './usage';
 import { CurrencyForm } from '../currency-form';
 import { DeleteCurrencyButton } from '../state-buttons';
 
@@ -52,6 +53,8 @@ export default async function CurrencyDetailPage({
       </header>
 
       <CurrencyForm currency={currency} />
+
+      <CurrencyUsage code={currency.attributes.code} />
 
       {primary ? null : (
         <Card>

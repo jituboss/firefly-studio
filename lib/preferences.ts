@@ -19,11 +19,9 @@ export type Density = (typeof DENSITIES)[number];
  * rather than by its code — nobody picks "de-DE", they pick the one that
  * writes the day before the month.
  *
- * Scope, stated exactly: this drives the `Intl` date formatting that the pages
- * and charts already pass a locale into. It does NOT yet reach `<Amount>`,
- * because none of its ~108 call sites pass a locale and it renders inside
- * Server Components, where a context provider cannot reach it. Threading it is
- * E21-08. The label below promises only what it delivers.
+ * This drives the `Intl` date formatting that pages and charts pass a locale
+ * into, and every `<Amount>` (E21-08). Chart axes and amounts written inside a
+ * sentence still use the US number format.
  */
 export const REGIONAL_FORMATS = [
   { value: 'en-US', label: 'Mar 15, 2026 — month first (US)' },
@@ -55,6 +53,7 @@ export interface AppPreferences {
   defaultLandingPage: string;
   hideBalances: boolean;
   reducedMotion: boolean;
+  highContrast: boolean;
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
@@ -64,6 +63,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   defaultLandingPage: '/dashboard',
   hideBalances: false,
   reducedMotion: false,
+  highContrast: false,
 };
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -98,5 +98,6 @@ export function parsePreferences(form: {
       : DEFAULT_PREFERENCES.defaultLandingPage,
     hideBalances: form.get('hideBalances') === 'on',
     reducedMotion: form.get('reducedMotion') === 'on',
+    highContrast: form.get('highContrast') === 'on',
   };
 }

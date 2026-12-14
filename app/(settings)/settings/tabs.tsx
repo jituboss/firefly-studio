@@ -3,18 +3,19 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Settings, Flame, ShieldCheck, AlertTriangle, SlidersHorizontal } from 'lucide-react';
+import { Bell, Settings, Flame, ShieldCheck, AlertTriangle, SlidersHorizontal } from 'lucide-react';
 
 const TABS = [
   { href: '/settings/connections', label: 'Connections', icon: Settings },
   { href: '/settings/preferences', label: 'Preferences', icon: SlidersHorizontal },
+  { href: '/settings/notifications', label: 'Notifications', icon: Bell },
   { href: '/settings/firefly', label: 'Firefly instance', icon: Flame },
   { href: '/settings/security', label: 'Security', icon: ShieldCheck },
   { href: '/settings/danger', label: 'Danger zone', icon: AlertTriangle },
 ] as const;
 
 /**
- * One tab bar for all five settings pages.
+ * One tab bar for all settings pages.
  *
  * It scrolls rather than wraps on a narrow screen: five tabs plus icons do not
  * fit at 390px, and a wrapped second row reads as a separate control.

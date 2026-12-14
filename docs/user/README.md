@@ -67,10 +67,22 @@ The dashboard sums up the period. **Customize** rearranges it.
 
 ![Dashboard](images/dashboard.png)
 
-## Upgrading to 1.0
+## Notifications
 
-No database migration and no new required setting: back up, change the image tag,
-restart. The [changelog](../../CHANGELOG.md) lists what behaves differently.
+The bell shows what needs attention. Choose what you hear about, and where, under
+**Settings → Notifications**. Push needs a Firebase project ([PUSH.md](../PUSH.md)).
+
+## Passkeys
+
+Add one under **Settings → Security**, then use **Sign in with a passkey**. Your
+browser offers passkeys only over HTTPS on a hostname (not a bare IP address), or
+on `localhost`.
+
+## Upgrading
+
+Upgrading from 1.0 to 1.1 changes the database: [back up](../BACKUP.md), change the
+image tag, restart. The [changelog](../../CHANGELOG.md) lists what behaves
+differently.
 
 ## Troubleshooting
 

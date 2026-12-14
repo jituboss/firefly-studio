@@ -21,6 +21,7 @@ import { FormMessage } from '@/components/auth/form-shell';
 import {
   deleteReportAction,
   saveReportAction,
+  setReportScheduleAction,
   toggleReportPinAction,
   type SavedReportState,
 } from '@/server/reports-actions';
@@ -201,6 +202,7 @@ export interface SavedReportSummary {
   description: string;
   href: string;
   isPinned: boolean;
+  schedule: string;
 }
 
 export function SavedReportList({ reports }: { reports: SavedReportSummary[] }) {
@@ -228,6 +230,18 @@ export function SavedReportList({ reports }: { reports: SavedReportSummary[] }) 
             </p>
             <p className="text-muted-foreground truncate text-xs">{report.description}</p>
           </a>
+
+          <select
+            aria-label={`Email ${report.name}`}
+            defaultValue={report.schedule}
+            onChange={(event) => void setReportScheduleAction(report.id, event.target.value)}
+            data-print="hide"
+            className="border-input bg-background shrink-0 rounded-md border px-1.5 py-1 text-xs"
+          >
+            <option value="">Not sent</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
 
           <form action={pinAction} data-print="hide">
             <input type="hidden" name="id" value={report.id} />

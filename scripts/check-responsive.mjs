@@ -45,6 +45,11 @@ const PAGES = [
   '/reports/cash-flow',
   '/reports/custom',
   '/settings/security',
+  '/settings/notifications',
+  '/notifications',
+  '/transactions/rapid',
+  '/year-in-review',
+  '/tags/map',
   '/attachments',
 ];
 const WIDTHS = [360, 390, 768, 1440];
@@ -105,10 +110,14 @@ for (const width of WIDTHS) {
   // The reported bug: content clipped once the mobile drawer opens.
   if (width < 1024) {
     await page.goto(`${BASE}/dashboard`, { waitUntil: 'networkidle' });
+  }
+  // Phones have the bottom bar instead; the drawer button only shows above that.
+  if (width < 1024 && (await page.getByLabel('Open navigation').isVisible())) {
     await page.getByLabel('Open navigation').click();
     await page.waitForTimeout(250);
     const r = await measure(page);
-    const drawer = await page.locator('aside[aria-label="Main navigation"]').boundingBox();
+    const aside = page.locator('aside[aria-label="Main navigation"]');
+    const drawer = (await aside.count()) ? await aside.boundingBox() : null;
     const bodyLocked = await page.evaluate(() => getComputedStyle(document.body).overflow);
     if (r.scrolls) failures++;
     console.log(

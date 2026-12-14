@@ -11,6 +11,7 @@ import {
 } from '@/server/firefly/queries';
 import { Card, CardContent } from '@/components/ui/card';
 import { PreferenceRow } from './preference-row';
+import { CronPanel } from './cron-panel';
 
 export const metadata: Metadata = { title: 'Firefly instance' };
 
@@ -109,6 +110,7 @@ export default async function FireflySettingsPage() {
 
       {isOwner ? (
         <>
+          <CronPanel />
           <Card className="min-w-0 overflow-hidden">
             <CardContent className="p-0">
               <div className="border-b px-4 py-3">

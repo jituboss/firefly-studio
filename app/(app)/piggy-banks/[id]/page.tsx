@@ -5,9 +5,10 @@ import { ArrowLeft } from 'lucide-react';
 import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { getObjectGroupTitles, getPiggyBank, getPiggyEvents } from '@/server/firefly/queries';
-import { formatDate, parseFireflyDate, now, differenceInCalendarDays } from '@/lib/date';
+import { formatDate, parseFireflyDate, now, differenceInCalendarDays, toApiDate } from '@/lib/date';
+import { SavingsProjection } from '@/components/charts/savings-projection';
 import type { PiggyBank } from '@/server/firefly/types';
-import { isNegative } from '@/lib/money';
+import { isNegative, toDecimal } from '@/lib/money';
 import { Amount } from '@/components/ui/amount';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Badge } from '@/components/ui/badge';
@@ -159,6 +160,19 @@ export default async function PiggyBankDetailPage({
           { id: 'edit', label: 'Edit' },
         ]}
       />
+
+      {tab === 'overview' && toDecimal(a.target_amount ?? '0').greaterThan(0) ? (
+        <Card>
+          <CardContent className="p-5">
+            <SavingsProjection
+              current={a.current_amount ?? '0'}
+              target={a.target_amount!}
+              suggested={a.save_per_month ?? '0'}
+              startMonth={toApiDate(now(session.user.timezone), session.user.timezone).slice(0, 7)}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {tab === 'overview' && account ? (
         <Card>

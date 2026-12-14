@@ -5,6 +5,7 @@ import { callFirefly, FireflyRequestError } from '@/server/firefly/client';
 import { invalidateTags, tagsForPath } from '@/server/firefly/cache';
 import { consumeRateLimit } from '@/server/auth/rate-limit';
 import { recordAudit } from '@/server/audit';
+import { afterLedgerWrite } from '@/server/notifications/after-write';
 import { csrfFailure } from '@/server/auth/csrf';
 import { validateRequestBody } from '@/server/firefly/request-validation';
 
@@ -101,6 +102,7 @@ async function handle(request: NextRequest, method: 'GET' | 'POST' | 'PUT' | 'DE
         tags.push('summary', 'insight', 'charts');
       }
       await invalidateTags(connection.id, tags);
+      await afterLedgerWrite(connection.id, method, pathForMatch, result);
     }
 
     // Firefly answers DELETE with 204 and an empty body, which callFirefly
