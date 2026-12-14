@@ -1,5 +1,6 @@
 import 'server-only';
 import { createSign } from 'node:crypto';
+import { googleError } from '@/lib/push-error';
 import { serviceAccount } from './config';
 
 /**
@@ -39,7 +40,10 @@ async function accessToken(): Promise<string> {
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`Google refused the service account (${response.status}).`);
+  if (!response.ok) {
+    const said = await response.text();
+    throw new Error(googleError('Google refused the service account', response.status, said));
+  }
   const body = (await response.json()) as { access_token: string; expires_in: number };
   cached = { token: body.access_token, expires: Date.now() + body.expires_in * 1000 };
   return body.access_token;
@@ -81,15 +85,16 @@ export async function sendPush(message: PushMessage): Promise<PushResult> {
     );
     if (response.ok) return { status: 'sent' };
 
-    const text = (await response.text()).slice(0, 300);
+    const text = await response.text();
+    const error = googleError('FCM', response.status, text);
     if (response.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(text)) {
-      return { status: 'gone', error: `FCM ${response.status}` };
+      return { status: 'gone', error };
     }
     if (response.status === 429 || response.status >= 500) {
-      return { status: 'retry', error: `FCM ${response.status}` };
+      return { status: 'retry', error };
     }
     if (response.status === 401) cached = null;
-    return { status: 'failed', error: `FCM ${response.status}` };
+    return { status: 'failed', error };
   } catch (error) {
     return { status: 'retry', error: error instanceof Error ? error.message : 'Network error' };
   }

@@ -8,6 +8,19 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.1.2] - 2026-12-14
+
+No database migration and no new settings.
+
+### Changed
+
+- A failed push now shows Google's reason, not only the status number, such as
+  that the Cloud Messaging API is switched off or the keys come from different
+  projects.
+- On phones and tablets the page no longer zooms, by pinch, double tap or
+  focusing a field, and taps and scrolling behave more like an installed app.
+- Updated `@opentelemetry/instrumentation` to 0.302.
+
 ## [1.1.1] - 2026-12-14
 
 No database migration and no new settings.
