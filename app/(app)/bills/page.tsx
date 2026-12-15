@@ -194,7 +194,7 @@ export default async function BillsPage({
                         <div key={bill.id} className="flex items-center justify-between gap-3">
                           <Link
                             href={`/bills/${bill.id}`}
-                            className="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
+                            className="min-w-0 flex-1 text-sm font-medium break-words hover:underline sm:truncate"
                           >
                             {bill.attributes.name}
                           </Link>
@@ -241,7 +241,9 @@ export default async function BillsPage({
                               className="hover:bg-accent/50 flex items-center justify-between gap-3 px-4 py-3 transition-colors"
                             >
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium">{b.name}</p>
+                                <p className="text-sm font-medium break-words sm:truncate">
+                                  {b.name}
+                                </p>
                                 <p className="text-muted-foreground truncate text-xs capitalize">
                                   {b.repeat_freq}
                                   {b.next_expected_match

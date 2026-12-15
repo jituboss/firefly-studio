@@ -50,7 +50,10 @@ export function MonthlyGridTable({
             <TR key={row.id ?? row.name}>
               <TD className="max-w-[14rem]">
                 {href ? (
-                  <Link href={href} className="hover:text-primary block truncate hover:underline">
+                  <Link
+                    href={href}
+                    className="hover:text-primary block truncate hover:underline max-sm:-my-2 max-sm:py-2"
+                  >
                     {row.name}
                   </Link>
                 ) : (

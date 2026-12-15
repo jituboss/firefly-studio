@@ -195,7 +195,7 @@ export function LandingFormCard({
         <div className="text-muted-foreground mt-5 text-center text-sm">{footer}</div>
       ) : null}
 
-      <p className="text-muted-foreground/80 mt-6 flex items-center justify-center gap-1.5 text-center text-xs">
+      <p className="text-muted-foreground mt-6 flex items-center justify-center gap-1.5 text-center text-xs">
         <KeyRound className="size-3.5" aria-hidden="true" />
         Your Firefly token is encrypted and never reaches the browser
       </p>

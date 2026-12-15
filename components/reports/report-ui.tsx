@@ -92,7 +92,7 @@ export function ReportStat({
           )}
         </div>
         {change ? (
-          <p className="text-muted-foreground mt-1 truncate text-xs">
+          <p className="text-muted-foreground mt-1 text-xs">
             {change.percent === null ? (
               <span>no prior figure</span>
             ) : (
@@ -108,7 +108,7 @@ export function ReportStat({
             vs. previous period
           </p>
         ) : hint ? (
-          <p className="text-muted-foreground mt-1 truncate text-xs">{hint}</p>
+          <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
         ) : null}
       </CardContent>
     </Card>
@@ -153,7 +153,10 @@ export function BreakdownTable({
         {rows.map((row, index) => {
           const href = hrefFor?.(row) ?? null;
           const name = href ? (
-            <Link href={href} className="hover:text-primary truncate hover:underline">
+            <Link
+              href={href}
+              className="hover:text-primary truncate hover:underline max-sm:-my-2 max-sm:inline-block max-sm:max-w-full max-sm:py-2"
+            >
               {row.name}
             </Link>
           ) : (

@@ -177,7 +177,7 @@ export default async function AccountReportPage({
                     {row.id ? (
                       <Link
                         href={`/accounts/${row.id}`}
-                        className="hover:text-primary block truncate hover:underline"
+                        className="hover:text-primary block truncate hover:underline max-sm:-my-2 max-sm:py-2"
                       >
                         {row.name}
                       </Link>

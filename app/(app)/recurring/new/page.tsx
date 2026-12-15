@@ -33,7 +33,7 @@ export default async function NewRecurrencePage({
       <div className="space-y-1">
         <Link
           href="/recurring"
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors max-sm:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           Recurring

@@ -47,7 +47,8 @@ export function HideBalancesToggle({ defaultHidden = false }: { defaultHidden?: 
       size="sm"
       onClick={toggle}
       aria-pressed={hidden}
-      aria-label={hidden ? 'Show balances' : 'Hide balances'}
+      // Starts with the visible word, so the name contains the text on the button.
+      aria-label={hidden ? 'Hidden, show balances' : 'Visible, hide balances'}
     >
       {hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       <span className="hidden sm:inline">{hidden ? 'Hidden' : 'Visible'}</span>

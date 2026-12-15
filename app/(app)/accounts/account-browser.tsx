@@ -121,6 +121,18 @@ export function AccountBrowser({
   }, [rows, view, query, showArchived]);
 
   const archivedInView = rows.filter((row) => row.bucket === view && !row.active).length;
+  const archivedToggle =
+    archivedInView > 0 ? (
+      <label className="text-muted-foreground flex min-h-9 cursor-pointer items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={showArchived}
+          onChange={(event) => setShowArchived(event.target.checked)}
+          className="size-3.5"
+        />
+        Show archived ({archivedInView})
+      </label>
+    ) : null;
 
   function switchView(next: View) {
     const search = new URLSearchParams(params.toString());
@@ -189,17 +201,7 @@ export function AccountBrowser({
           ) : null}
         </div>
 
-        {archivedInView > 0 ? (
-          <label className="text-muted-foreground flex cursor-pointer items-center gap-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(event) => setShowArchived(event.target.checked)}
-              className="size-3.5"
-            />
-            Show archived ({archivedInView})
-          </label>
-        ) : null}
+        {view !== 'money' ? archivedToggle : null}
       </div>
 
       {visible.length === 0 ? (
@@ -211,7 +213,13 @@ export function AccountBrowser({
           </CardContent>
         </Card>
       ) : view === 'money' ? (
-        <MoneyView rows={visible} timezone={timezone} locale={locale} order={order} />
+        <MoneyView
+          rows={visible}
+          timezone={timezone}
+          locale={locale}
+          order={order}
+          toggle={archivedToggle}
+        />
       ) : (
         <RankedView rows={visible} view={view} timezone={timezone} locale={locale} />
       )}
@@ -224,18 +232,22 @@ function MoneyView({
   timezone,
   locale,
   order,
+  toggle,
 }: {
   rows: AccountRow[];
   timezone: string;
   locale: string;
   order: string[];
+  /** "Show archived", sharing a line with Arrange instead of costing its own. */
+  toggle?: React.ReactNode;
 }) {
   const [arranging, setArranging] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-3">
+        <span>{toggle}</span>
         <Button variant="ghost" size="sm" onClick={() => setArranging(!arranging)}>
           {arranging ? 'Done arranging' : 'Arrange'}
         </Button>
@@ -344,6 +356,7 @@ function AccountList({
   locale: string;
   showRank?: boolean;
 }) {
+  const anyColour = rows.some((row) => row.colour);
   return (
     <Card className="min-w-0 overflow-hidden">
       <CardContent className="p-0">
@@ -361,21 +374,26 @@ function AccountList({
                 ) : null}
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">
                     {row.colour ? (
                       <span
                         aria-hidden="true"
                         className="size-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: row.colour }}
                       />
+                    ) : anyColour ? (
+                      // Keeps the names on one left edge when only some accounts have a colour.
+                      <span aria-hidden="true" className="size-2.5 shrink-0" />
                     ) : null}
-                    <span className="truncate text-sm font-medium">{row.name}</span>
+                    <span className="min-w-0 text-sm font-medium break-words sm:truncate">
+                      {row.name}
+                    </span>
                     {!row.active ? <Badge variant="secondary">Archived</Badge> : null}
                     {row.active && !row.countsTowardNetWorth ? (
                       <Badge variant="outline">Off net worth</Badge>
                     ) : null}
                   </div>
-                  <p className="text-muted-foreground truncate text-xs">
+                  <p className="text-muted-foreground line-clamp-2 text-xs sm:line-clamp-1">
                     {[
                       row.role,
                       row.detail,

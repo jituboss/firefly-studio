@@ -200,7 +200,7 @@ export default async function BillReportPage({
                     <div className="flex min-w-0 items-center gap-2">
                       <Link
                         href={`/bills/${row.id}`}
-                        className="hover:text-primary truncate hover:underline"
+                        className="hover:text-primary truncate hover:underline max-sm:-my-2 max-sm:inline-block max-sm:max-w-full max-sm:py-2"
                       >
                         {row.name}
                       </Link>

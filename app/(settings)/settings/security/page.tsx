@@ -134,7 +134,7 @@ export default async function SecurityPage({
             {activeSessions.map((entry) => (
               <li key={entry.id} className="flex min-w-0 items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 truncate text-sm font-medium">
+                  <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium sm:flex-nowrap sm:truncate">
                     {describeDevice(entry.userAgent)}
                     {entry.current ? (
                       <Badge variant="secondary" className="shrink-0">
@@ -142,7 +142,7 @@ export default async function SecurityPage({
                       </Badge>
                     ) : null}
                   </p>
-                  <p className="text-muted-foreground truncate text-xs">
+                  <p className="text-muted-foreground text-xs break-words sm:truncate">
                     {entry.ip ?? 'IP unknown'} · last seen{' '}
                     {timestamp(entry.lastSeenAt, timezone, locale)} · signed in{' '}
                     {formatDate(entry.createdAt.toISOString(), { timezone, locale })}
@@ -197,7 +197,7 @@ export default async function SecurityPage({
                       <p className={cn('truncate text-sm', failed && 'text-expense')}>
                         {describeAuditAction(entry.action)}
                       </p>
-                      <p className="text-muted-foreground truncate text-xs">
+                      <p className="text-muted-foreground text-xs break-words sm:truncate">
                         {timestamp(entry.createdAt, timezone, locale)}
                         {entry.ip ? ` · ${entry.ip}` : ''}
                         {entry.userAgent ? ` · ${describeDevice(entry.userAgent)}` : ''}

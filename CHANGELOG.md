@@ -8,6 +8,27 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.2.1] - 2026-12-15
+
+No database migration and no new settings.
+
+### Changed
+
+- **Accounts on a phone:** the buttons sit beside the title, Net worth has a row
+  to itself with Assets and Liabilities side by side, "Show archived" shares a
+  line with Arrange, account names line up whether or not they have a colour,
+  and long names wrap instead of being cut off.
+- Report tiles show their full notes, and the names in report tables are easier
+  to tap.
+- Session and activity lines on the security page, and long subscription names,
+  wrap instead of being cut off.
+- Larger colour swatches on an account, and larger back links on the "new" pages.
+
+### Fixed
+
+- Accessibility scan now passes: the notifications and hide-balances buttons
+  carry the text they show, and the sign-in footnote has enough contrast.
+
 ## [1.2.0] - 2026-12-14
 
 No database migration and no new settings.

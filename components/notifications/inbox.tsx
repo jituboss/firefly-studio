@@ -16,7 +16,10 @@ import { OpenLink } from './open-link';
 export function NotificationBadge({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <span className="bg-expense text-expense-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-semibold">
+    <span
+      aria-hidden="true"
+      className="bg-expense text-expense-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-semibold"
+    >
       {count > 9 ? '9+' : count}
     </span>
   );

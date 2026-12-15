@@ -133,28 +133,31 @@ export default async function AccountsPage({
 
   return (
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
-          <p className="text-muted-foreground truncate text-sm">
-            {moneyCount} of your own account{moneyCount === 1 ? '' : 's'} · {rows.length} total in
-            Firefly
-          </p>
+      {/* Buttons beside the title, subtitle under both: the controls no longer
+          take a row of their own above the figures on a phone. */}
+      <header className="space-y-1">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">Accounts</h1>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <HideBalancesToggle defaultHidden={preferences.hideBalances} />
+            <Button asChild size="sm">
+              <Link href="/accounts/new">
+                <Plus className="size-4" aria-hidden="true" />
+                New account
+              </Link>
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <HideBalancesToggle defaultHidden={preferences.hideBalances} />
-          <Button asChild size="sm">
-            <Link href="/accounts/new">
-              <Plus className="size-4" aria-hidden="true" />
-              New account
-            </Link>
-          </Button>
-        </div>
+        <p className="text-muted-foreground text-sm">
+          {moneyCount} of your own account{moneyCount === 1 ? '' : 's'} · {rows.length} total in
+          Firefly
+        </p>
       </header>
 
       {view === 'money' ? (
-        <section className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+        <section className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
           <SummaryTile
+            hero
             label="Net worth"
             value={summary.netWorth}
             currency={summary.currency}
@@ -207,15 +210,18 @@ function SummaryTile({
   currency,
   tone,
   note,
+  hero = false,
 }: {
   label: string;
   value: string;
   currency: string;
   tone: 'auto' | 'neutral' | 'income' | 'expense';
   note?: string;
+  /** Full width on a phone, with the other two sharing the row beneath it. */
+  hero?: boolean;
 }) {
   return (
-    <Card className="min-w-0 overflow-hidden">
+    <Card className={`min-w-0 overflow-hidden ${hero ? 'max-sm:col-span-2' : ''}`}>
       <CardContent className="min-w-0 p-3 sm:p-4">
         <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{label}</p>
         <div className="mt-1 min-w-0 sm:mt-1.5">
