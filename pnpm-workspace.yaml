@@ -93,10 +93,6 @@ overrides:
 #     patterns lack braceExpandMax) via @sentry/bundler-plugins and
 #     eslint-config-next. Patterns come from our own config. Not in the standalone
 #     output (checked by listing .next/standalone/node_modules after a build).
-#   GHSA-6jpm-p5cq-9q44 (terser <5.51.3: an input sourcemap's sourcesContent leaks
-#     the original source) via webpack's minimizer plugin and vite. Terser does
-#     appear in the standalone tree as a transitive of webpack, but nothing at
-#     runtime minifies; at build time the maps are our own and the source is open.
 #
 # GHSA-c6wh-w8c3-cv3g (glob <=14.0.5: an absolute `ignore` pattern is bypassed when
 # the root/cwd path contains braces), accepted at the user's direction for 0.17.0.
@@ -120,4 +116,3 @@ auditConfig:
     - GHSA-hqmv-qgp3-jx75
     - GHSA-c859-jr93-m5j4
     - GHSA-qxr8-q827-836c
-    - GHSA-6jpm-p5cq-9q44

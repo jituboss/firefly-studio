@@ -42,6 +42,15 @@ updates:
       # call fails to connect), so they are tried against the real runtime first.
       - dependency-name: undici
         update-types: ['version-update:semver-major']
+      # Transitive packages held back by their parents, with the advisories
+      # accepted and explained in pnpm-workspace.yaml (auditConfig). Dependabot
+      # cannot move them without a major bump of something it may not change,
+      # and its update runs fail every time. Remove an entry when the parent
+      # (exceljs, drizzle-kit, eslint, Sentry) moves to a patched line.
+      - dependency-name: uuid
+      - dependency-name: glob
+      - dependency-name: minimatch
+      - dependency-name: esbuild
       # Pinned to Next's major, not its own. eslint-config-next 16 was merged
       # against Next 15 and broke `pnpm lint` outright — ESLint died with a
       # circular-structure error before it read a single file. This one moves

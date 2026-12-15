@@ -8,6 +8,17 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.2.4] - 2026-12-15
+
+### Changed
+
+- `terser` 5.51.4, which fixes the source-map leak advisory; its entry in the
+  accepted-advisories list is removed, so the audit is stricter by one.
+- Dependabot no longer retries `uuid`, `glob`, `minimatch` and `esbuild`:
+  they are held back by `exceljs`, `drizzle-kit`, eslint and Sentry, the
+  advisories are already accepted and explained, and its update runs failed every
+  time.
+
 ## [1.2.3] - 2026-12-15
 
 ### Changed
