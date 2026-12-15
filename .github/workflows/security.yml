@@ -1,0 +1,115 @@
+name: Security
+
+# Keeps the repository's known-vulnerability picture current without anyone
+# remembering to look.
+#
+#   daily   dependency audit and a scan of the published image. When either
+#           finds something, one tracking issue is opened (or updated) and it
+#           closes itself once the finding is gone.
+#   PRs     a dependency review, so a pull request cannot add a package with a
+#           known advisory unnoticed.
+#
+# The pull requests that FIX things come from Dependabot (`dependabot.yml`):
+# version updates weekly, and security updates the moment an advisory lands,
+# provided "Dependabot security updates" is on in the repository settings
+# (docs/SECURITY.md, "Keeping up to date"). This workflow is the safety net and
+# the to-do list; it does not change code.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - docker/**
+      - docker-compose.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency audit
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+
+      - name: Audit
+        id: audit
+        run: |
+          set +e
+          pnpm audit --audit-level moderate > "$RUNNER_TEMP/audit.txt" 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/audit.txt"
+
+      - name: Track the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.audit.outputs.code }}
+        run: |
+          bash .github/scripts/track-security.sh \
+            "Security: npm dependency advisories" \
+            "$CODE" \
+            "$RUNNER_TEMP/audit.txt" \
+            "The weekly Dependabot pull requests, or its security-update pull requests, normally fix these. If one is open, merge it. If an advisory cannot be fixed yet, accept it in \`pnpm-workspace.yaml\` with the reason."
+
+  image:
+    name: Published image scan
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan the latest image
+        id: scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          image-ref: jituboss/firefly-studio:latest
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          output: trivy.txt
+
+      - name: Track the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.scan.outcome == 'success' && '0' || '1' }}
+        run: |
+          [ -f trivy.txt ] || echo "The scan did not produce a report." > trivy.txt
+          bash .github/scripts/track-security.sh \
+            "Security: published image vulnerabilities" \
+            "$CODE" \
+            trivy.txt \
+            "Findings with a fix available in the base image or an OS package. The Dependabot Docker update for \`docker/Dockerfile\` normally fixes them; otherwise rebuild the image (cut a patch release) so it picks up the newest base."
+
+  review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

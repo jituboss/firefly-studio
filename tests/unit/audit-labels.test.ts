@@ -45,6 +45,7 @@ const EMITTED = [
   'firefly.destroy',
   'firefly.destroy_failed',
   'proxy.guarded_call',
+  'data.exported',
   'firefly.cron_run',
   'admin.role.bootstrapped',
   'admin.role.granted',

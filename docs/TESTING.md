@@ -67,3 +67,8 @@ MANAGED_FIREFLY_URL=http://firefly:8080 \
 
 The setup script opens registration on Firefly III. Run it only on a throwaway
 instance.
+
+## Load test
+
+A k6 script against a ledger of about 50,000 transactions. How to run it, what
+it checks and the last result are in [LOADTEST.md](LOADTEST.md).

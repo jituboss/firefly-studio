@@ -4,6 +4,12 @@
 # Weekly rather than daily. This is a single-maintainer project, and a queue of
 # pull requests nobody has time to read is not security, it is noise that
 # teaches you to ignore the thing that matters.
+#
+# Security updates are separate from the weekly version updates above and below:
+# when GitHub publishes an advisory for something we use, Dependabot opens a
+# pull request for it straight away, not grouped, and not held back by the limits
+# here. That needs "Dependabot security updates" switched on in the repository
+# settings; docs/SECURITY.md says where.
 version: 2
 
 updates:
@@ -69,3 +75,23 @@ updates:
       # deliberate step with the image built and booted to prove it.
       - dependency-name: node
         update-types: ['version-update:semver-major']
+
+  # Firefly III itself. The image is pinned in the compose files, so a new
+  # release arrives as a pull request. `.github/workflows/firefly-upgrade.yml`
+  # then adds the upgrade to that same pull request: it refreshes the vendored
+  # API spec, regenerates the typed client, and reports what changed. The two
+  # compose files move together, as one group. Daily, because a pull request
+  # only exists when there is a new release, so there is no queue to ignore.
+  - package-ecosystem: docker-compose
+    directories:
+      - /
+      - /deploy/truenas
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 1
+    allow:
+      - dependency-name: fireflyiii/core
+    groups:
+      firefly:
+        patterns: ['fireflyiii/core']
+    labels: ['dependencies', 'firefly']

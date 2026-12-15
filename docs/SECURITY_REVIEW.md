@@ -79,3 +79,40 @@ Suspended and deleted accounts are refused on token endpoints; a replayed
 two-factor code is refused; anonymous and forged-cookie requests get 401;
 writes without a CSRF token, destructive calls without step-up, webhook paths
 and traversal attempts are refused; account deletion leaves no credential rows.
+
+## Re-check for 1.2.2
+
+Done on 2026-12-15 by the same AI coding assistant that wrote most of the code,
+so it shares that author's blind spots. It is a second look at what changed since
+the 1.0.0 review, not an independent audit.
+
+**What it covered.** Every route under `app/api` and how it authenticates; the
+token-based endpoints (Capture, agent, MCP); the cron and webhook endpoints; the
+unsubscribe link; session cookie flags; the security headers; the redirect after
+sign-in; the container user; the dependency audit; a secret scan over the whole
+git history; and the new export route.
+
+| #   | Severity | Finding                                                                                                                                                                     | Fixed |
+| --- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1   | Low      | Four audit records (connection added, data destroyed, and the failed destroy) took the client address straight from `X-Forwarded-For`, so a visitor could write any address | 1.2.2 |
+
+The rest held up: cron secrets are compared in constant time and the endpoints
+404 when unset; Capture, agent and MCP tokens are 256 random bits, stored hashed,
+and their endpoints cap the body size and rate limit per source; the unsubscribe
+link needs a POST; the session cookie is HttpOnly and `SameSite=Lax`; nothing
+reads the `next` parameter, so there is no open redirect; the image runs as a
+non-root user; the history scan found no secrets; the dependency audit reports
+only the three moderate advisories already accepted, with reasons, in
+`pnpm-workspace.yaml`.
+
+**The export route** (`/api/export/[resource]`, new in 1.2.2) was written with
+these in mind: it needs a session; the resource is matched against a fixed list
+and the upstream path is built from the match, never from the request; dates are
+validated as real days; it is limited to ten a minute per user; the file name is
+chosen by the app; and every download is recorded in the audit trail. The file
+is Firefly's own CSV, passed through. The app's other CSV exports neutralise
+spreadsheet formulas (finding 6 in 1.0.0); this one does not, because changing
+cells would change amounts, so the page says so.
+
+**Still true.** The accepted gaps above stand. No penetration test has been done,
+and an independent review is still the most useful thing that could be added.

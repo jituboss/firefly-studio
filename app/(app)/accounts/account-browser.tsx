@@ -7,6 +7,8 @@ import { arrangeAccountsAction } from '@/server/account-appearance-actions';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  Archive,
+  ArrowUpDown,
   Banknote,
   CreditCard,
   Landmark,
@@ -25,6 +27,10 @@ import { cn } from '@/lib/utils';
 import { isNegative, toDecimal } from '@/lib/money';
 import { formatDate } from '@/lib/date';
 import type { AccountBucket, MoneyKind } from '@/lib/account-summary';
+
+/** The shared look of the small toggles under the search box. */
+const CHIP =
+  'text-muted-foreground hover:text-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors';
 
 export interface AccountRow {
   /** E4-09 — the person's own colour for this account. */
@@ -123,13 +129,21 @@ export function AccountBrowser({
   const archivedInView = rows.filter((row) => row.bucket === view && !row.active).length;
   const archivedToggle =
     archivedInView > 0 ? (
-      <label className="text-muted-foreground flex min-h-9 cursor-pointer items-center gap-2 text-xs">
+      // A chip, not a bare checkbox: same height and shape as Arrange beside it,
+      // and a tap target a thumb can hit. The input stays a real checkbox.
+      <label
+        className={cn(
+          CHIP,
+          'has-[:checked]:border-primary/50 has-[:checked]:bg-primary/10 has-[:checked]:text-foreground has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2',
+        )}
+      >
         <input
           type="checkbox"
           checked={showArchived}
           onChange={(event) => setShowArchived(event.target.checked)}
-          className="size-3.5"
+          className="sr-only"
         />
+        <Archive className="size-3.5" aria-hidden="true" />
         Show archived ({archivedInView})
       </label>
     ) : null;
@@ -246,11 +260,21 @@ function MoneyView({
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <span>{toggle}</span>
-        <Button variant="ghost" size="sm" onClick={() => setArranging(!arranging)}>
+      <div className="flex flex-wrap items-center gap-2">
+        {toggle}
+        <button
+          type="button"
+          onClick={() => setArranging(!arranging)}
+          aria-pressed={arranging}
+          className={cn(
+            CHIP,
+            'focus-visible:ring-ring ml-auto focus-visible:ring-2 focus-visible:outline-none',
+            arranging && 'border-primary/50 bg-primary/10 text-foreground',
+          )}
+        >
+          <ArrowUpDown className="size-3.5" aria-hidden="true" />
           {arranging ? 'Done arranging' : 'Arrange'}
-        </Button>
+        </button>
       </div>
       {MONEY_SECTIONS.map((section) => {
         // Largest first, then whatever the person has arranged by hand.

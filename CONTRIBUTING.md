@@ -91,6 +91,11 @@ API drift shows up as a reviewable diff instead of a production failure. Run
 `pnpm spec:update` to pull a newer release; CI fails if `spec/generated/` is
 stale.
 
+## Behaviour
+
+Be kind and be direct; see the [code of conduct](CODE_OF_CONDUCT.md). Report a
+vulnerability privately, as [docs/SECURITY.md](docs/SECURITY.md) describes.
+
 ## Architecture decisions
 
 Significant decisions live in [`docs/adr/`](docs/adr/). Add one when you make a

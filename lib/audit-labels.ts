@@ -50,6 +50,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   'firefly.destroy_failed': 'Firefly data destruction failed',
   'firefly.cron_run': 'Ran Firefly scheduled jobs',
   'proxy.guarded_call': 'Guarded Firefly endpoint called',
+  'data.exported': 'Exported data as CSV',
   // Administration. Every one of these is one account acting on another, which
   // is exactly the class of event an operator is scanning this table for.
   'admin.role.bootstrapped': 'Became the first administrator',

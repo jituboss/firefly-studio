@@ -13,6 +13,10 @@ It is committed deliberately rather than fetched at build time so that:
 
 ## Updating
 
+A new Firefly III release opens a pull request by itself, and a workflow adds the
+spec refresh to it: see [docs/FIREFLY_UPGRADES.md](../docs/FIREFLY_UPGRADES.md).
+By hand:
+
 ```bash
 pnpm spec:update          # fetch the newest release, diff it, write it
 pnpm spec:codegen         # regenerate spec/generated/

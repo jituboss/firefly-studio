@@ -1,6 +1,6 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { requestMeta } from '@/server/auth/request-meta';
 import { redirect } from 'next/navigation';
 import { setupStatus } from '@/server/setup/state';
 import { eq } from 'drizzle-orm';
@@ -169,13 +169,13 @@ export async function connectTokenAction(
       .set({ onboardingState: { step: 3, baseUrl }, updatedAt: new Date() })
       .where(eq(users.id, session.user.id));
 
-    const headerList = await headers();
+    const meta = await requestMeta();
     await recordAudit({
       userId: session.user.id,
       action: 'connection.created',
       entity: 'firefly_connection',
-      ip: headerList.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-      userAgent: headerList.get('user-agent'),
+      ip: meta.ip,
+      userAgent: meta.userAgent,
       metadata: { baseUrl, fireflyVersion: instance.version },
     });
 
@@ -279,13 +279,13 @@ export async function connectManagedAction(
       .set({ onboardingState: { step: 3, baseUrl }, updatedAt: new Date() })
       .where(eq(users.id, session.user.id));
 
-    const headerList = await headers();
+    const meta = await requestMeta();
     await recordAudit({
       userId: session.user.id,
       action: 'connection.created',
       entity: 'firefly_connection',
-      ip: headerList.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-      userAgent: headerList.get('user-agent'),
+      ip: meta.ip,
+      userAgent: meta.userAgent,
       metadata: {
         baseUrl,
         fireflyVersion: instance.version,

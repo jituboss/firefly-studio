@@ -1,6 +1,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { ScrollStrip } from '@/components/ui/scroll-strip';
 
 /**
  * E21-01 — the underlined section switcher.
@@ -75,38 +76,40 @@ export function Tabs({
        * a wrapped strip moves the content below it by a row height whenever the
        * window is resized past a tab boundary.
        */
-      className={cn('border-border -mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0', className)}
+      className={cn('border-border -mx-4 border-b sm:mx-0', className)}
       {...rest}
     >
-      <ul className="flex min-w-max gap-1">
-        {tabs.map((tab) => {
-          const href = tab.href ?? `${basePath ?? ''}?${buildQuery(tab.id, query)}`;
-          const isActive = active === tab.id;
-          return (
-            <li key={tab.id}>
-              <Link
-                href={href}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors',
-                  // The focus ring has to sit inside the strip: an outline on an
-                  // element flush against an `overflow-x-auto` edge is clipped
-                  // by the very scroll container that makes the strip work.
-                  'focus-visible:ring-ring rounded-t-sm outline-none focus-visible:ring-2 focus-visible:ring-inset',
-                  isActive
-                    ? 'border-primary text-foreground font-medium'
-                    : 'text-muted-foreground hover:text-foreground border-transparent',
-                )}
-              >
-                {tab.label}
-                {tab.badge != null ? (
-                  <span className="text-muted-foreground text-xs tabular-nums">{tab.badge}</span>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <ScrollStrip activeKey={active} className="px-4 sm:px-0">
+        <ul className="flex min-w-max gap-1">
+          {tabs.map((tab) => {
+            const href = tab.href ?? `${basePath ?? ''}?${buildQuery(tab.id, query)}`;
+            const isActive = active === tab.id;
+            return (
+              <li key={tab.id}>
+                <Link
+                  href={href}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors max-sm:py-2.5',
+                    // The focus ring has to sit inside the strip: an outline on an
+                    // element flush against an `overflow-x-auto` edge is clipped
+                    // by the very scroll container that makes the strip work.
+                    'focus-visible:ring-ring rounded-t-sm outline-none focus-visible:ring-2 focus-visible:ring-inset',
+                    isActive
+                      ? 'border-primary text-foreground font-medium'
+                      : 'text-muted-foreground hover:text-foreground border-transparent',
+                  )}
+                >
+                  {tab.label}
+                  {tab.badge != null ? (
+                    <span className="text-muted-foreground text-xs tabular-nums">{tab.badge}</span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </ScrollStrip>
     </nav>
   );
 }

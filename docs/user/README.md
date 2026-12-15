@@ -67,6 +67,26 @@ The dashboard sums up the period. **Customize** rearranges it.
 
 ![Dashboard](images/dashboard.png)
 
+## Recurring payments
+
+Rent, a subscription or a standing order can be a recurring transaction
+(**Recurring → New**, or **Make recurring** on any transaction). When the real
+payment also arrives some other way, by text message, an import or by hand, it
+is not recorded twice. If the amount matches exactly and the account and payee
+are the same within four days, the two are merged into the scheduled entry,
+which keeps its history, and you get a notification. A close amount is only
+flagged for you to look at. This runs with the notification scheduler, so keep
+`SCHEDULER` on.
+
+## Exporting your data
+
+**Settings → Danger zone → Export your data** downloads any of nine datasets as
+CSV: transactions (optionally between two dates), accounts, subscriptions,
+budgets, categories, piggy banks, recurring transactions, rules and tags. Take
+one before anything destructive. Spreadsheets run text that starts with `=`,
+`+`, `-` or `@` as a formula, so open a file from someone else's ledger with
+care.
+
 ## Notifications
 
 The bell shows what needs attention. Choose what you hear about, and where, under
@@ -80,9 +100,10 @@ on `localhost`.
 
 ## Upgrading
 
-Upgrading from 1.0 to 1.1 changes the database: [back up](../BACKUP.md), change the
-image tag, restart. The [changelog](../../CHANGELOG.md) lists what behaves
-differently.
+Back up first ([BACKUP.md](../BACKUP.md)), change the image tag (or pull `latest`) and
+restart; migrations run on boot. 1.1 changed the database; the 1.2 releases did not.
+The [changelog](../../CHANGELOG.md) lists what behaves differently, and
+[ROLLBACK.md](../ROLLBACK.md) covers going back.
 
 ## Troubleshooting
 

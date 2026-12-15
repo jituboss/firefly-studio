@@ -4,6 +4,14 @@
   "private": true,
   "description": "A modern front-end client for Firefly III",
   "license": "AGPL-3.0-or-later",
+  "homepage": "https://github.com/jituboss/firefly-studio#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jituboss/firefly-studio.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jituboss/firefly-studio/issues"
+  },
   "packageManager": "pnpm@12.4.2",
   "engines": {
     "node": ">=20.11"

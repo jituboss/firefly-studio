@@ -22,9 +22,10 @@ presentation and workflow layer with its own identity system, so you sign in her
 attach your own Firefly instance with a Personal Access Token. Your ledger never moves,
 and you can keep using Firefly III's own UI alongside it.
 
-> **Status: 1.0.** Money management, reporting and automation work against your own
-> instance. It has had a [security self-review](docs/SECURITY_REVIEW.md) but no
-> independent audit — see [Security](#security). The interface is English-only.
+> **Status: stable (1.x).** Money management, reporting and automation work against your
+> own instance, and releases are published as signed-off container images. It has had
+> [security self-reviews](docs/SECURITY_REVIEW.md) but no independent audit — see
+> [Security](#security). The interface is English-only.
 
 ## Try it
 
@@ -93,11 +94,12 @@ one — and the dashboard finds its figures, which are keyed by that currency.
 ## Features
 
 - **Dashboard** — net worth, income, spending and balance with period-over-period deltas, net-worth chart, top categories, upcoming bills, savings goals, budget pacing; reorder or hide any widget, or start from a preset
-- **Transactions** — virtualised grid, filters, operator-aware search, saved views, full create/edit/split/duplicate/delete, bulk edit, quick add, CSV export, attachments, transaction links
+- **Transactions** — virtualised grid, filters, operator-aware search, saved views, full create/edit/split/duplicate/delete, bulk edit, quick add, CSV export, attachments, transaction links; scheduled payments are matched to the real payment instead of being recorded twice
 - **Accounts** — grouped list, per-account detail with balance history and money in/out, statement reconciliation with a running difference and an optional correcting entry, and a payoff schedule for loans and mortgages
 - **Budgets, categories, subscriptions, piggy banks** — full CRUD, budget limits, spending pace, annualised cost, savings progress, object groups assignable from each form
 - **Reports** — net worth, income vs expense, categories, budgets, accounts, tags, subscriptions, a cash-flow Sankey, and a custom report builder; CSV and PDF export; a ⌘K palette that searches every page, action and transaction
 - **Automation** — rule groups with a visual builder, a dry run and Firefly's expression macros with a live preview, recurring transactions with a forecast and manual trigger, tags with a cloud view and bulk tagging
+- **Export** — download any of the nine Firefly datasets (transactions, accounts, subscriptions, budgets, categories, piggy banks, recurring, rules, tags) as CSV, with a date range for transactions
 - **Currencies** — enable/disable, set the primary currency, manage exchange rates
 - **Attachments** — upload, drag/drop/paste, camera capture, lightbox preview, and a manager for everything stored
 - **A front door** — the sign-in page doubles as the landing page: it explains what this is to a first-time visitor without making a returning one scroll past it
@@ -110,9 +112,10 @@ one — and the dashboard finds its figures, which are keyed by that currency.
 - **Installable** — web manifest and service worker, an offline page, and a cache that deliberately holds no financial data
 - **Accessible** — an axe-core gate over every main route in both themes with zero violations, a text alternative for every chart, and a typed error state for every kind of failure
 
-**Not yet:** translations. Some things are blocked on Firefly III itself rather than on
-this: the export centre (all nine `/data/export/*` endpoints returned HTTP 500 on
-6.5.5) and Firefly OAuth2 sign-in. Scheduled reports are emailed as a link, not a PDF.
+**Not offered:** translations (the interface is English-only), and OAuth sign-in — you
+sign in with a password, passkey or two-factor code, and connect Firefly with a Personal
+Access Token. Scheduled reports are emailed as a link, not a PDF. Firefly III does not
+send `ETag` headers, so responses are cached by this app instead.
 
 ## Quick start
 
@@ -240,6 +243,7 @@ them. The ones worth knowing:
 | `CRON_SECRET`                    | unset       | Enables `GET /api/cron/health`; the endpoint 404s without it. |
 | `SENTRY_DSN`                     | unset       | Error reporting. Unset sends no telemetry anywhere.           |
 | `SCHEDULER`                      | `inprocess` | Notification checks: `inprocess`, `external` (cron) or `off`. |
+| `ACCESS_LOG_TRUST_PROXY`         | `false`     | Believe `X-Forwarded-For`. Only behind a proxy that sets it.  |
 | `FIREBASE_*`                     | unset       | Push notifications. See [docs/PUSH.md](docs/PUSH.md).         |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`    | unset       | Send traces to your collector. Unset sends nothing.           |
 | `MANAGED_FIREFLY_URL`            | unset       | Offer a managed instance during onboarding. See below.        |
@@ -295,7 +299,7 @@ server-side, and the token is sealed with AES-256-GCM at rest
 present in the vendored OpenAPI spec, and destructive operations sit behind step-up
 re-authentication.
 
-Two things to get right before exposing this:
+Three things to get right before exposing this:
 
 - **Set `FIREFLY_ALLOW_PRIVATE_NETWORKS=false` on anything internet-facing.** The Firefly
   base URL is supplied by the user, which makes SSRF the primary risk in this design;
@@ -304,8 +308,12 @@ Two things to get right before exposing this:
   token. Losing it means every user re-enters theirs. It can be
   [rotated](docs/KEY_ROTATION.md) without anyone reconnecting.
 
-The 1.0 [security review](docs/SECURITY_REVIEW.md) was a self-review, not an independent
-audit; it lists what was fixed and the gaps that remain.
+- **Set `ACCESS_LOG_TRUST_PROXY=true` only behind a reverse proxy** that overwrites
+  `X-Forwarded-For`; otherwise sign-in alerts show the proxy's address, or a visitor can
+  choose the address that is recorded.
+
+The [security reviews](docs/SECURITY_REVIEW.md) (1.0, re-checked in 1.2.2) were
+self-reviews, not independent audits; they list what was fixed and the gaps that remain.
 [docs/SECURITY.md](docs/SECURITY.md) says what is in scope and how to report something
 privately.
 
@@ -322,6 +330,7 @@ privately.
 | [docs/ROLLBACK.md](docs/ROLLBACK.md)         | Upgrades, migrations and rolling back                  |
 | [docs/KEY_ROTATION.md](docs/KEY_ROTATION.md) | Changing the encryption key                            |
 | [docs/PUSH.md](docs/PUSH.md)                 | Push notifications and the notification scheduler      |
+| [docs/LOADTEST.md](docs/LOADTEST.md)         | The load test and its latest result                    |
 | [docs/SECURITY.md](docs/SECURITY.md)         | What is in scope and how to report something privately |
 | [CHANGELOG.md](CHANGELOG.md)                 | What changed, by version                               |
 
@@ -351,6 +360,7 @@ pnpm check:a11y       # axe-core over every main route, light and dark
 pnpm storybook        # the design-system primitives (Node 22.12+)
 pnpm check:responsive # horizontal-overflow check at 4 widths (needs a session cookie)
 pnpm audit            # dependency advisories at moderate and above
+                      # load test: docs/LOADTEST.md
 ```
 
 The full gate, which is what CI runs:

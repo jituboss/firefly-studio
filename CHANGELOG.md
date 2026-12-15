@@ -8,6 +8,48 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.2.2] - 2026-12-15
+
+No database migration and no new settings.
+
+### Added
+
+- **Export centre:** Settings → Danger zone downloads any of nine datasets as
+  CSV (transactions with an optional date range, accounts, subscriptions,
+  budgets, categories, piggy banks, recurring transactions, rules and tags).
+  Firefly III's export endpoints failed on 6.5.5 and work on 6.7.15. Each
+  download is rate limited and recorded in the security trail.
+- **Firefly III upgrades arrive as pull requests.** Dependabot opens one when a
+  new image is out, and a workflow adds the refreshed API spec and regenerated
+  client to it, with the spec diff and check results in a comment. Nothing
+  merges by itself. See `docs/FIREFLY_UPGRADES.md`.
+- **Vulnerabilities are tracked automatically.** A daily workflow audits the
+  dependencies and scans the published image, and keeps one issue open per
+  problem until it clears; pull requests get a dependency review; CodeQL
+  analyses the source. Dependabot's security-update pull requests complement
+  them. `docs/SECURITY.md` lists what to switch on in the repository settings.
+- A k6 load test and a script to seed a large ledger (`scripts/loadtest`), with
+  the method and the latest result in `docs/LOADTEST.md`.
+
+### Changed
+
+- **Tab bars on a phone** (reports, settings, capture and every section with
+  tabs) open on the current tab, fade at an edge that has more behind it, and
+  no longer show a scrollbar.
+- **Accounts:** "Show archived" and "Arrange" are matching buttons on one line.
+- Larger tap targets for the colour swatches and tab labels.
+- The README, security policy, user guide and plan are brought up to date,
+  including what is deliberately not built (OAuth sign-in, Firefly OAuth2,
+  translations).
+
+### Fixed
+
+- The notifications button's accessible name now says "9+" when the badge does, so
+  it contains the text it shows (the accessibility scan flagged it past nine unread).
+- Audit records for adding a connection and for destroying data took the client
+  address from a header the client can set. They now use the same trusted-proxy
+  rule as the rest of the app.
+
 ## [1.2.1] - 2026-12-15
 
 No database migration and no new settings.

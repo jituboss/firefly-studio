@@ -23,7 +23,7 @@ export function AccountColourPicker({ accountId, colour }: { accountId: string; 
         onClick={() => pick('')}
         aria-pressed={!shown}
         className={cn(
-          'text-muted-foreground rounded-full border px-2 text-xs max-sm:px-3 max-sm:py-1.5',
+          'text-muted-foreground rounded-full border px-2 text-xs max-sm:px-2.5 max-sm:py-1',
           !shown && 'border-foreground',
         )}
       >
@@ -37,7 +37,7 @@ export function AccountColourPicker({ accountId, colour }: { accountId: string; 
           aria-pressed={shown === entry.id}
           onClick={() => pick(entry.id)}
           className={cn(
-            'size-5 rounded-full border-2 border-transparent max-sm:size-7',
+            'size-5 rounded-full border-2 border-transparent max-sm:size-6',
             shown === entry.id && 'border-foreground',
           )}
           style={{ backgroundColor: entry.value }}

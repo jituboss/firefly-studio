@@ -31,9 +31,11 @@ it.
 - **[DEPLOY.md](DEPLOY.md)** — Coolify, Railway and Vercel templates
 - **[BACKUP.md](BACKUP.md)** — backup and restore
 - **[ROLLBACK.md](ROLLBACK.md)** — migrations and rolling back
+- **[FIREFLY_UPGRADES.md](FIREFLY_UPGRADES.md)** — how a new Firefly III release reaches this project
 - **[KEY_ROTATION.md](KEY_ROTATION.md)** — changing `APP_ENCRYPTION_KEY`
-- **[SECURITY_REVIEW.md](SECURITY_REVIEW.md)** — what the 1.0 review found
+- **[SECURITY_REVIEW.md](SECURITY_REVIEW.md)** — what the 1.0 review found, and the 1.2.2 re-check
 - **[TESTING.md](TESTING.md)** — unit, contract, end-to-end and visual tests
+- **[LOADTEST.md](LOADTEST.md)** — the k6 load test and its latest result
 
 ## Reference
 

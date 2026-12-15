@@ -11,6 +11,7 @@
   "/api/attachments/[id]/download/route": 127780,
   "/api/capture/sms/route": 127780,
   "/api/cron/health/route": 127781,
+  "/api/export/[resource]/route": 127780,
   "/api/health/route": 127781,
   "/api/agent/v1/[[...path]]/route": 127781,
   "/api/attachments/upload/route": 127782,

@@ -1,6 +1,6 @@
 'use server';
 
-import { headers } from 'next/headers';
+import { requestMeta } from '@/server/auth/request-meta';
 import { revalidatePath } from 'next/cache';
 import { fireflyWrite, FireflyRequestError } from './api';
 import { requireSession } from '@/server/auth/session';
@@ -58,7 +58,7 @@ export async function destroyDataAction(
     };
   }
 
-  const headerList = await headers();
+  const meta = await requestMeta();
   try {
     await fireflyWrite(`/v1/data/destroy?objects=${encodeURIComponent(objects)}`, 'DELETE');
   } catch (error) {
@@ -67,8 +67,8 @@ export async function destroyDataAction(
       userId: session.user.id,
       action: 'firefly.destroy_failed',
       entity: 'firefly_data',
-      ip: headerList.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-      userAgent: headerList.get('user-agent'),
+      ip: meta.ip,
+      userAgent: meta.userAgent,
       metadata: { objects },
     });
     if (error instanceof FireflyRequestError) return { error: error.message };
@@ -79,8 +79,8 @@ export async function destroyDataAction(
     userId: session.user.id,
     action: 'firefly.destroy',
     entity: 'firefly_data',
-    ip: headerList.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
-    userAgent: headerList.get('user-agent'),
+    ip: meta.ip,
+    userAgent: meta.userAgent,
     metadata: { objects },
   });
 

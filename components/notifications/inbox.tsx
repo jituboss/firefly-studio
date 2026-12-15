@@ -100,7 +100,10 @@ export function NotificationInbox({
           variant="ghost"
           size="icon"
           className="relative"
-          aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
+          // The badge reads "9+" past nine, and the name has to contain what the button shows.
+          aria-label={
+            count > 0 ? `Notifications, ${count > 9 ? '9+' : count} unread` : 'Notifications'
+          }
         >
           <Bell className="size-5" aria-hidden="true" />
           <NotificationBadge count={count} />

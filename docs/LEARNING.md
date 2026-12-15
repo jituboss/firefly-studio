@@ -780,6 +780,22 @@ cost someone else a day.
   scheduled entry must be the survivor; editing its date or `external_id` does
   not make Firefly generate it again.
 
+## 7m. Lessons from 1.2.2
+
+- **Re-test "blocked upstream" items on each Firefly upgrade.** The export
+  endpoints that returned 500 on 6.5.5 work on 6.7.15, and nothing told us. The
+  plan items that say "re-test after an upgrade" mean it; ETag is still absent.
+- **Seeding a big ledger through the API stalls.** It starts near 40 requests a
+  second and falls to a handful by a few thousand rows. For a load test, seed a
+  few thousand and multiply them in the throwaway database with SQL, shifting
+  every id.
+- **A tab strip needs to know which tab is current.** `scrollIntoView` scrolls
+  the page as well, so `ScrollStrip` moves only its own row, and only when the
+  current tab changes. Re-centring on every render fights a thumb.
+- **Take the client address from one place.** Four audit calls read
+  `X-Forwarded-For` themselves and skipped the trusted-proxy rule. Use
+  `requestMeta()`.
+
 ## 8. Testing approach — what exists and what deliberately doesn't
 
 - **722 Vitest unit tests** in 46 files, over pure `lib/` modules plus four server modules. Run `pnpm test`, or

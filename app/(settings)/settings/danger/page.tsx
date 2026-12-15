@@ -4,7 +4,11 @@ import { getSession } from '@/server/auth/session';
 import { getActiveConnection } from '@/server/firefly/api';
 import { DESTROYABLE } from '@/lib/firefly-data';
 import { DEMO_REFUSAL } from '@/lib/demo';
+import { Download } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
+import { EXPORT_RESOURCES } from '@/lib/export-resources';
 import { DangerForm } from './danger-form';
 import { ElevateForm } from './elevate-form';
 
@@ -26,24 +30,60 @@ export default async function DangerZonePage() {
         </p>
       </header>
 
-      {/*
-        E19-01/02 — the export centre is not built, and this says so rather than
-        offering a button that cannot work. All nine `/data/export/*` endpoints
-        answer HTTP 500 on Firefly III 6.5.5 with "Cannot instantiate abstract
-        class League\Csv\AbstractCsv" — a broken dependency inside Firefly, not
-        something this app can route around. Verified against every one of the
-        nine resources.
-      */}
+      {/* E19-01 — the export centre. Firefly's own CSV, streamed through the
+          app so the token never reaches the browser. */}
       <Card>
-        <CardContent className="space-y-2 p-5">
-          <p className="text-sm font-medium">Exporting your data</p>
-          <p className="text-muted-foreground text-sm">
-            Firefly III 6.5.5&rsquo;s CSV export endpoints return a server error for every resource,
-            so there is nothing useful to put here yet. Export from Firefly III&rsquo;s own
-            interface instead, or take a database backup.
-          </p>
+        <CardContent className="space-y-4 p-5">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Export your data</p>
+            <p className="text-muted-foreground text-sm">
+              Download a copy of your ledger as CSV. Take one before anything on this page.
+            </p>
+          </div>
+          <ul className="divide-border divide-y rounded-lg border">
+            {EXPORT_RESOURCES.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex items-center justify-between gap-3 px-3 py-2.5 max-sm:flex-wrap"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{entry.label}</p>
+                  <p className="text-muted-foreground text-xs">{entry.note}</p>
+                </div>
+                {entry.id === 'transactions' ? null : (
+                  <Button asChild variant="outline" size="sm">
+                    <a href={`/api/export/${entry.id}`} download>
+                      <Download className="size-4" aria-hidden="true" />
+                      Download CSV
+                    </a>
+                  </Button>
+                )}
+                {entry.id === 'transactions' ? (
+                  <form
+                    method="get"
+                    action="/api/export/transactions"
+                    className="flex w-full flex-wrap items-end gap-2 sm:w-auto"
+                  >
+                    <label className="text-muted-foreground flex flex-col gap-1 text-xs">
+                      From
+                      <Input type="date" name="start" className="h-9 w-40" />
+                    </label>
+                    <label className="text-muted-foreground flex flex-col gap-1 text-xs">
+                      To
+                      <Input type="date" name="end" className="h-9 w-40" />
+                    </label>
+                    <Button type="submit" variant="outline" size="sm">
+                      <Download className="size-4" aria-hidden="true" />
+                      Download CSV
+                    </Button>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
           <p className="text-muted-foreground text-xs">
-            This page will grow an export centre once the upstream endpoints work.
+            Leave both dates empty for every transaction. Spreadsheets run text that starts with =,
+            +, - or @ as a formula, so open a file from someone else&rsquo;s ledger with care.
           </p>
         </CardContent>
       </Card>
