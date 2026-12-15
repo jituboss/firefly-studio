@@ -153,7 +153,7 @@ services:
   # -------------------------------------------------------------------------
   firefly:
     profiles: ['firefly']
-    image: fireflyiii/core:version-6.7.15
+    image: fireflyiii/core:version-6.7.17
     restart: unless-stopped
     ports:
       - '8080:8080'
