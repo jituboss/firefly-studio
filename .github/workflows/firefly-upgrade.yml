@@ -2,46 +2,35 @@ name: Firefly upgrade
 
 # Dependabot opens a pull request when a new Firefly III image is out. It can
 # only change the image tag. This workflow adds the rest of the upgrade to that
-# same pull request:
+# same pull request: it refreshes the vendored OpenAPI spec, regenerates the
+# typed client, runs typecheck, lint and the unit tests, commits what changed to
+# the branch, and comments with the result. Merging is still a person's decision.
+# The details are in .github/scripts/firefly-upgrade.sh and
+# docs/FIREFLY_UPGRADES.md.
 #
-#   - refreshes the vendored OpenAPI spec (`pnpm spec:update`)
-#   - regenerates the typed client (`pnpm spec:codegen`)
-#   - runs typecheck, lint and the unit tests against the result
-#   - commits what changed to the branch, and comments with the diff and what a
-#     person still has to check
-#
-# Merging is still a person's decision. The pull request's own checks (the
-# release pipeline, including the end-to-end run against the new Firefly image)
-# run as for any other change.
-#
-# SECURITY. `pull_request_target` runs with a write token, and this job checks
-# out the pull request's branch. That is safe only because:
-#   1. it runs only for Dependabot's own `dependabot/docker_compose/` branches,
-#   2. it refuses to continue if the branch changes anything except the two
-#      compose files, so the scripts it runs are the ones on the default branch,
-#   3. dependencies install with `--ignore-scripts` from the committed lockfile.
-# Do not widen those three conditions.
+# It runs on a schedule rather than on the pull request. A workflow started by a
+# Dependabot pull request gets a read-only token, and the usual way around that,
+# `pull_request_target`, runs with write access next to code from the branch: a
+# trade this project does not need to make. A scheduled run starts from the
+# default branch with its own token, and the script refuses any pull request
+# that changes more than the two compose files.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    paths:
-      - docker-compose.yml
-      - deploy/truenas/docker-compose.example.yml
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
-  group: firefly-upgrade-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: firefly-upgrade
+  cancel-in-progress: false
 
 jobs:
   upgrade:
-    name: Bring the code up to the new Firefly III
-    if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      startsWith(github.event.pull_request.head.ref, 'dependabot/docker_compose/')
+    name: Bring open Firefly upgrade pull requests up to date
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write
@@ -49,161 +38,19 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ github.token }}
-      BASE_REF: ${{ github.event.pull_request.base.ref }}
-      HEAD_REF: ${{ github.event.pull_request.head.ref }}
-      PR: ${{ github.event.pull_request.number }}
       NEXT_TELEMETRY_DISABLED: '1'
       APP_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       AUTH_SECRET: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=
       DATABASE_URL: postgresql://firefly_studio:firefly_studio@localhost:5432/firefly_studio
-
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
           fetch-depth: 0
-
-      # Condition 2 above. Stop before running anything from the branch.
-      - name: Check the branch only touches the compose files
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin "$BASE_REF"
-          bad=0
-          while read -r file; do
-            case "$file" in
-              docker-compose.yml|deploy/truenas/docker-compose.example.yml) ;;
-              *) echo "::error::Unexpected change to $file"; bad=1 ;;
-            esac
-          done < <(git diff --name-only "origin/$BASE_REF"...HEAD)
-          [ "$bad" = 0 ] || exit 1
-
-      # A commit this workflow pushed is already the upgraded state.
-      - name: Skip if already upgraded
-        id: state
-        run: |
-          set -euo pipefail
-          if [ "$(git log -1 --format=%an)" = "github-actions[bot]" ]; then
-            echo "done=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "done=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Read the versions
-        if: steps.state.outputs.done == 'false'
-        id: versions
-        run: |
-          set -euo pipefail
-          pick() { sed -n 's#.*image: fireflyiii/core:version-\([0-9][0-9.]*\).*#\1#p' | head -1; }
-          new=$(pick < docker-compose.yml)
-          old=$(git show "origin/$BASE_REF:docker-compose.yml" | pick)
-          [ -n "$new" ] && [ -n "$old" ] || { echo "::error::Could not read the Firefly image version"; exit 1; }
-          echo "old=$old" >> "$GITHUB_OUTPUT"
-          echo "new=$new" >> "$GITHUB_OUTPUT"
-          if [ "${old%%.*}" != "${new%%.*}" ]; then echo "major=true" >> "$GITHUB_OUTPUT"; else echo "major=false" >> "$GITHUB_OUTPUT"; fi
-
       - uses: pnpm/action-setup@v4
-        if: steps.state.outputs.done == 'false'
       - uses: actions/setup-node@v7
-        if: steps.state.outputs.done == 'false'
         with:
           node-version: 24
           cache: pnpm
-
-      - name: Install dependencies
-        if: steps.state.outputs.done == 'false'
-        run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
-
-      - name: Refresh the vendored spec
-        if: steps.state.outputs.done == 'false'
-        id: spec
-        run: |
-          set +e
-          pnpm spec:update 2>&1 | tee "$RUNNER_TEMP/spec.log"
-          code=${PIPESTATUS[0]}
-          set -e
-          # 0 up to date or additive, 2 operations removed or renamed, 1 could not fetch.
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" = "0" ] || [ "$code" = "2" ]; then pnpm spec:codegen; fi
-
-      - name: Typecheck, lint and test
-        if: steps.state.outputs.done == 'false'
-        id: checks
-        run: |
-          set +e
-          pnpm typecheck > "$RUNNER_TEMP/typecheck.log" 2>&1; tc=$?
-          pnpm lint > "$RUNNER_TEMP/lint.log" 2>&1; li=$?
-          pnpm test > "$RUNNER_TEMP/test.log" 2>&1; te=$?
-          {
-            echo "typecheck=$tc"
-            echo "lint=$li"
-            echo "test=$te"
-          } >> "$GITHUB_OUTPUT"
-          true
-
-      - name: Commit the upgrade to the pull request
-        if: steps.state.outputs.done == 'false'
-        id: push
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A spec
-          if git diff --cached --quiet; then
-            echo "pushed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git commit -m "chore(firefly): refresh the API spec and client for ${{ steps.versions.outputs.new }}"
-          git push origin "HEAD:$HEAD_REF"
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
-
-      # A push made with the workflow token does not start the pull request's
-      # checks, so ask for them. Dispatch is exempt from that rule.
-      - name: Run the pull request's checks on the new commit
-        if: steps.push.outputs.pushed == 'true'
-        run: gh workflow run release.yml --ref "$HEAD_REF"
-
-      - name: Comment
-        if: steps.state.outputs.done == 'false'
-        run: |
-          set -euo pipefail
-          ok() { [ "$1" = "0" ] && echo "passed" || echo "FAILED"; }
-          {
-            echo "### Firefly III ${{ steps.versions.outputs.old }} → ${{ steps.versions.outputs.new }}"
-            echo
-            if [ "${{ steps.versions.outputs.major }}" = "true" ]; then
-              echo "> **Major version.** Expect API changes. Read Firefly III's release notes before merging."
-              echo
-            fi
-            case "${{ steps.spec.outputs.code }}" in
-              0) echo "**API spec:** refreshed. Only additions, if anything." ;;
-              2) echo "**API spec:** refreshed, and operations were **removed or renamed**. That is breaking: review the list below and fix the callers." ;;
-              *) echo "**API spec:** could not be refreshed (see the run log). The image tag changed; the spec and client did not." ;;
-            esac
-            echo
-            echo "| Check | Result |"
-            echo "| --- | --- |"
-            echo "| Typecheck | $(ok '${{ steps.checks.outputs.typecheck }}') |"
-            echo "| Lint | $(ok '${{ steps.checks.outputs.lint }}') |"
-            echo "| Unit tests | $(ok '${{ steps.checks.outputs.test }}') |"
-            echo
-            echo "<details><summary>Spec diff</summary>"
-            echo
-            echo '```'
-            sed -n '/--- Operation diff/,$p' "$RUNNER_TEMP/spec.log" | head -80
-            echo '```'
-            echo "</details>"
-            echo
-            echo "The pull request's own checks include the end-to-end run against the new image."
-            echo
-            echo "**Still for a person:** read the Firefly III release notes; try the managed-instance"
-            echo "sign-up and the webhook signature if either is in use (\`docs/FIREFLY_UPGRADES.md\`);"
-            echo "then merge. This workflow never merges."
-          } > "$RUNNER_TEMP/comment.md"
-          gh pr comment "$PR" --edit-last --create-if-none --body-file "$RUNNER_TEMP/comment.md"
-
-      - name: Fail the run if a check failed
-        if: steps.state.outputs.done == 'false' && (steps.checks.outputs.typecheck != '0' || steps.checks.outputs.lint != '0' || steps.checks.outputs.test != '0')
-        run: |
-          echo "::error::The upgrade does not typecheck, lint or pass its tests. See the comment on the pull request."
-          exit 1
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+      - name: Upgrade each open pull request
+        run: bash .github/scripts/firefly-upgrade.sh

@@ -10,8 +10,9 @@ release arrives as a pull request.
    [`.github/dependabot.yml`](../.github/dependabot.yml)) opens one pull request
    that moves both compose files to the new image tag.
 2. **The Firefly upgrade workflow**
-   ([`.github/workflows/firefly-upgrade.yml`](../.github/workflows/firefly-upgrade.yml))
-   adds the upgrade to that pull request:
+   ([`.github/workflows/firefly-upgrade.yml`](../.github/workflows/firefly-upgrade.yml),
+   every six hours, or run it by hand from the Actions tab) adds the upgrade to
+   that pull request:
    - `pnpm spec:update` refreshes the vendored OpenAPI spec and prints which
      operations were added, removed or renamed;
    - `pnpm spec:codegen` regenerates `spec/generated/`;
@@ -51,8 +52,16 @@ Dependabot changes the version string and nothing else, and it cannot run a
 script. The vendored spec and the generated client are what make an upgrade more
 than a new tag, so something has to regenerate them.
 
-The workflow uses `pull_request_target`, which gives it a write token. It is
-safe only under three conditions, written at the top of the file: it runs only
-for Dependabot's own branches, it stops if the branch changes anything but the
-two compose files, and it installs from the committed lockfile without running
-install scripts. Do not loosen them.
+It runs on a schedule, not on the pull request. A workflow started by a
+Dependabot pull request gets a read-only token, and the usual workaround
+(`pull_request_target`) gives write access to a job that checks out the branch.
+The scheduled run starts from the default branch with its own token, and
+[the script](../.github/scripts/firefly-upgrade.sh) skips any pull request that
+changes anything but the two compose files.
+
+## When there is nothing to refresh
+
+The spec comes from `firefly-iii/api-docs`, which trails Firefly releases: on
+2026-12-15 the newest spec was 6.5.5 while the image was 6.7.17. Then the pull
+request only changes the image, the comment says so, and the end-to-end run
+against the new image is the check that counts.

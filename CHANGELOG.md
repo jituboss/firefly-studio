@@ -8,6 +8,32 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.2.3] - 2026-12-15
+
+### Changed
+
+- Firefly III 6.7.17 is the version the bundled compose files run (was 6.7.15).
+  The end-to-end journey passes against it. The vendored API spec stays at
+  6.5.5: nothing newer is published yet.
+- `@simplewebauthn/server` and `@simplewebauthn/browser` 14.2, `@sentry/nextjs`
+  11.27, `postcss` 8.5.35, and the `trivy-action` and `dependency-review-action`
+  workflow actions.
+
+### Fixed
+
+- The Firefly upgrade workflow never started (`startup_failure`). It now runs on
+  a schedule, from the default branch, and refuses a pull request that changes
+  more than the two compose files.
+- The Security workflow's dependency review no longer turns every pull request
+  red while the repository's dependency graph is switched off.
+
+### Security
+
+- `undici` stays on 6.x, and Dependabot no longer proposes its majors. 8.x
+  cannot be used as the dispatcher for Node's built-in `fetch`: every outbound
+  Firefly call failed to connect, which would have taken the SSRF guard's
+  connections down with it.
+
 ## [1.2.2] - 2026-12-15
 
 No database migration and no new settings.

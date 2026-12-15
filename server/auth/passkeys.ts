@@ -7,7 +7,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
   type AuthenticationResponseJSON,
-  type AuthenticatorTransportFuture,
+  type AuthenticatorTransport,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { db } from '@/server/db';
@@ -73,7 +73,7 @@ async function credentialsOf(userId: string) {
   const rows = await db.select().from(passkeys).where(eq(passkeys.userId, userId));
   return rows.map((row) => ({
     id: row.credentialId,
-    transports: (row.transports ?? undefined) as AuthenticatorTransportFuture[] | undefined,
+    transports: (row.transports ?? undefined) as AuthenticatorTransport[] | undefined,
   }));
 }
 

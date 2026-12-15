@@ -1048,3 +1048,21 @@ Use this map before assuming a feature still needs to be built.
 | First-run ledger setup                                                                       | `app/(onboarding)/setup/`, `lib/setup.ts`, `server/setup/`                                                                                                                                                         |
 | Gates                                                                                        | `scripts/check-a11y.mjs`, `scripts/check-bundle.mjs`, `scripts/check-responsive.mjs`, `.gitleaks.toml`                                                                                                             |
 | App shell / navigation / command palette                                                     | `components/app-shell.tsx`, `components/command-palette.tsx`                                                                                                                                                       |
+
+## 7n. Lessons from 1.2.3
+
+- **`pull_request_target` is the wrong tool for "do something to a Dependabot
+  pull request".** The run failed to start at all, and even working it would
+  have given write access to a job beside branch code. A scheduled run from the
+  default branch, which refuses any pull request touching more than the compose
+  files, needs no such trade.
+- **Merge Dependabot's batch with the unit tests running, not just the build.**
+  `undici` 8 compiled, typechecked and built, then failed 9 tests: Node's
+  built-in `fetch` carries its own undici, and a dispatcher from a different
+  major does not connect. Only the tests noticed.
+- **Packages released as a pair move as a pair.** `@simplewebauthn/server` 14 with
+  `browser` 13 fails typechecking on the shared option types. Resolving a lockfile
+  conflict by taking one side silently dropped half the pair.
+- **A check that depends on a repository setting fails every pull request until
+  the setting is on.** Make it non-blocking and say so in a comment, so it is
+  removed when the setting is.
