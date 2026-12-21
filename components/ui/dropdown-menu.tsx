@@ -3,6 +3,7 @@
 import * as React from 'react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { cn } from '@/lib/utils';
+import { useStripInsets } from './use-strip';
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
@@ -11,17 +12,20 @@ const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 function DropdownMenuContent({
   className,
   sideOffset = 6,
-  collisionPadding = 8,
+  collisionPadding,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const strip = useStripInsets();
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
-        collisionPadding={collisionPadding}
+        collisionPadding={
+          collisionPadding ?? { top: 8, bottom: 8, left: 8 + strip.left, right: 8 + strip.right }
+        }
         className={cn(
-          'bg-popover text-popover-foreground z-50 max-w-[calc(100vw-2rem)] min-w-[9rem] overflow-hidden rounded-md border p-1 shadow-md',
+          'bg-popover text-popover-foreground z-50 max-w-[var(--overlay-max)] min-w-[9rem] overflow-hidden rounded-md border p-1 shadow-md',
           'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           className,
         )}

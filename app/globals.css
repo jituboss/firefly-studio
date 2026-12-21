@@ -5,6 +5,30 @@
    media query cannot do. `enableSystem` maps "system" onto the same class. */
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Foldable phones. Two layouts, both matched by the shape of the screen:
+ *
+ * `rail:`   a phone screen with a system strip down one side (a folded iPhone
+ *           Duo, installed). Set by the inline script in lib/screen.ts.
+ * `inner:`  an unfolded inner display, either way up. `inner-wide:` is the
+ *           landscape half of it. A touch screen of 640-720 wide and tall, or
+ *           800-1000 wide and 540-720 high: too wide for a phone in portrait,
+ *           too tall for one in landscape, too narrow for any full-screen iPad.
+ */
+@custom-variant rail (html[data-rail] &);
+@custom-variant rail-left (html[data-rail='left'] &);
+@custom-variant inner {
+  @media (pointer: coarse) and (min-width: 640px) and (max-width: 720px) and (min-height: 780px),
+    (pointer: coarse) and (min-width: 800px) and (max-width: 1000px) and (min-height: 540px) and (max-height: 720px) {
+    @slot;
+  }
+}
+@custom-variant inner-wide {
+  @media (pointer: coarse) and (min-width: 800px) and (max-width: 1000px) and (min-height: 540px) and (max-height: 720px) {
+    @slot;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    E1-02 — design tokens (PROJECT_PLAN.md §5.2)
 
@@ -275,11 +299,65 @@
      * sets data-mobile-nav="hidden" on <html> then (components/mobile-nav.tsx).
      */
     --mobile-nav-offset: 0px;
+
+    /*
+     * The edges of the screen. Everything here is zero on a desktop, a tablet
+     * and a phone held upright.
+     *
+     * --safe-*    what the browser reports; lib/screen.ts reads these.
+     * --inset-*   what page content keeps clear of.
+     * --strip-*   the part of that a system strip covers. Overlays use this one,
+     *             so a sheet on an ordinary phone still reaches the edge.
+     */
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --inset-top: 0px;
+    --inset-left: var(--safe-left);
+    --inset-right: var(--safe-right);
+    --strip-left: 0px;
+    --strip-right: 0px;
+    /* The app header's height: what sticks below it sticks here. */
+    --header-offset: calc(3.5rem + var(--inset-top));
+    /* The widest a floating panel may be. */
+    --overlay-max: calc(100vw - 2rem - var(--strip-left) - var(--strip-right));
+    --toast-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    /* Room for the icon rail on an unfolded screen. */
+    --nav-rail: 0px;
+
+    padding-left: var(--inset-left);
+    padding-right: var(--inset-right);
   }
 
   @media (width < 40rem) {
     html:not([data-mobile-nav='hidden']) {
       --mobile-nav-offset: calc(4rem + 1px + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* The bar is in the strip, so nothing at the bottom has to clear it. */
+  html[data-rail] {
+    --inset-top: env(safe-area-inset-top, 0px);
+    --mobile-nav-offset: env(safe-area-inset-bottom, 0px);
+    --toast-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+  html[data-rail='right'] {
+    --strip-right: var(--rail-width);
+    --inset-right: var(--rail-width);
+  }
+  html[data-rail='left'] {
+    --strip-left: var(--rail-width);
+    --inset-left: var(--rail-width);
+  }
+
+  html {
+    @variant inner {
+      --inset-top: env(safe-area-inset-top, 0px);
+      --nav-rail: 5rem;
+    }
+    /* The dashboard's first column ends where the screen folds: half the
+       screen, less the rail, the page padding and half the 1.5rem gap. */
+    @variant inner-wide {
+      --fold-column: calc(50vw - var(--inset-left) - var(--nav-rail) - 2.25rem);
     }
   }
 

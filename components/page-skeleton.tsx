@@ -37,7 +37,7 @@ export function PageSkeleton({
       </div>
 
       {tiles > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="inner-wide:grid-cols-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: tiles }).map((_, index) => (
             <Skeleton key={index} className="h-24 rounded-xl" />
           ))}

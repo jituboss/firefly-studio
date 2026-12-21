@@ -9,6 +9,7 @@ import { NavigationProgress } from '@/components/navigation-progress';
 import { ServiceWorker } from '@/components/service-worker';
 import { AppFeel } from '@/components/app-feel';
 import { getPreferences } from '@/server/preferences';
+import { SCREEN_SCRIPT } from '@/lib/screen';
 import './globals.css';
 
 const inter = Inter({
@@ -64,6 +65,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       data-high-contrast={preferences.highContrast ? 'true' : undefined}
     >
       <body>
+        {/* Before first paint, for the reason in lib/screen.ts. Browsers blank
+            the nonce attribute once read, hence suppressHydrationWarning. */}
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: SCREEN_SCRIPT }}
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme={preferences.theme}

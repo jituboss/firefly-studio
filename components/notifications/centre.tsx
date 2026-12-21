@@ -166,7 +166,7 @@ export function NotificationCentre({
 
   return (
     <div className="space-y-3">
-      <div className="bg-background sticky top-14 z-10 -mx-1 space-y-2 px-1 py-2">
+      <div className="bg-background sticky top-[var(--header-offset)] z-10 -mx-1 space-y-2 px-1 py-2">
         <nav aria-label="Show" className="bg-muted grid grid-cols-3 rounded-lg p-1 sm:max-w-sm">
           {TABS.map((entry) => (
             <a

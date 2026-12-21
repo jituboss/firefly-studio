@@ -80,7 +80,7 @@ export function AttachmentPreview({
       role="dialog"
       aria-modal="true"
       aria-label={`Preview of ${filename}`}
-      className="fixed inset-0 z-50 flex flex-col bg-black/80 p-4"
+      className="fixed inset-0 z-50 flex flex-col bg-black/80 py-4 pr-[calc(1rem+var(--strip-right))] pl-[calc(1rem+var(--strip-left))]"
     >
       <div className="flex items-center gap-3 pb-3 text-white">
         <FileText className="size-4 shrink-0" aria-hidden="true" />

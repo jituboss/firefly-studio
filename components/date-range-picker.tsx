@@ -95,7 +95,10 @@ export function DateRangePicker({ label }: { label: string }) {
             <ChevronDown className="size-3.5 opacity-60" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-h-[70vh] overflow-y-auto">
+        <DropdownMenuContent
+          align="end"
+          className="max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto"
+        >
           {RANGE_PRESETS.map((preset) => (
             <DropdownMenuItem key={preset.value} onSelect={() => selectPreset(preset.value)}>
               {preset.label}

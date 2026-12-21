@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { stripInsets } from './use-strip';
 import { FOCUSABLE, useDismissOnOutside, useReturnFocus } from './focus';
 
 /**
@@ -149,11 +150,14 @@ export function Popover({
     setPlacement(below < height + gap && above > below ? 'top' : 'bottom');
 
     // Horizontal shift — clamp the panel into the viewport.
+    const strip = stripInsets();
+    const minLeft = strip.left + padding;
+    const maxRight = window.innerWidth - strip.right - padding;
     let dx = 0;
-    if (panelRect.left < padding) {
-      dx = padding - panelRect.left;
-    } else if (panelRect.right > window.innerWidth - padding) {
-      dx = window.innerWidth - padding - panelRect.right;
+    if (panelRect.left < minLeft) {
+      dx = minLeft - panelRect.left;
+    } else if (panelRect.right > maxRight) {
+      dx = maxRight - panelRect.right;
     }
     setShift(dx);
   }, [open]);
@@ -177,7 +181,7 @@ export function Popover({
           data-slot="popover"
           style={shift !== 0 ? { transform: `translateX(${shift}px)` } : undefined}
           className={cn(
-            'bg-popover text-popover-foreground absolute z-50 w-80 max-w-[calc(100vw-2rem)]',
+            'bg-popover text-popover-foreground absolute z-50 w-80 max-w-[var(--overlay-max)]',
             'overflow-hidden rounded-lg border shadow-lg',
             placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
             ALIGN[align],

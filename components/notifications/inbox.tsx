@@ -111,7 +111,7 @@ export function NotificationInbox({
       )}
     >
       {(close) => (
-        <div className="w-80 max-w-[calc(100vw-2rem)] p-1">
+        <div className="w-80 max-w-[var(--overlay-max)] p-1">
           <div className="flex items-center justify-between px-3 py-2">
             <span className="text-sm font-medium">Notifications</span>
             {count > 0 ? (

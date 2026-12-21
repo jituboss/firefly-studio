@@ -274,7 +274,7 @@ export function TransactionTable({
           first screen was the other cost of the old inner scroll container. */}
       <div
         className={cn(
-          'bg-muted/50 text-muted-foreground supports-[backdrop-filter]:bg-muted/70 sticky top-14 z-10 border-b py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase backdrop-blur-sm',
+          'bg-muted/50 text-muted-foreground supports-[backdrop-filter]:bg-muted/70 sticky top-[var(--header-offset)] z-10 border-b py-2.5 text-[0.6875rem] font-medium tracking-wider uppercase backdrop-blur-sm',
           rowGrid,
           pager ? 'max-sm:py-1.5' : null,
         )}

@@ -191,7 +191,7 @@ export function TransactionGrid({
            * bar sat noticeably left of the list it belongs to — the 15rem
            * sidebar is not part of the content area.
            */
-          className="fixed inset-x-3 bottom-3 z-30 sm:inset-x-6 lg:right-8 lg:left-[16rem]"
+          className="rail:right-[calc(0.75rem+var(--inset-right))] rail:bottom-[calc(0.5rem+env(safe-area-inset-bottom))] rail:left-[calc(0.75rem+var(--inset-left))] inner:left-[calc(1.5rem+var(--nav-rail)+var(--inset-left))] fixed inset-x-3 bottom-3 z-30 sm:inset-x-6 lg:right-8 lg:left-[16rem]"
         >
           <div className="fs-rise bg-popover mx-auto max-w-3xl rounded-xl border shadow-lg">
             {/*

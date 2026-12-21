@@ -67,7 +67,10 @@ export function BulkAssignToolbar({
   const count = selectedIds.length;
 
   return (
-    <form action={formAction} className="bg-muted/50 sticky top-14 z-10 rounded-lg border p-3">
+    <form
+      action={formAction}
+      className="bg-muted/50 sticky top-[var(--header-offset)] z-10 rounded-lg border p-3"
+    >
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[12rem] flex-1">
           <Combobox

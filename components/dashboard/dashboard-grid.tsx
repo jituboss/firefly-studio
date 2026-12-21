@@ -192,13 +192,16 @@ export function DashboardGrid({
         </div>
       ) : null}
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+      <div className="inner-wide:grid-cols-[var(--fold-column)_minmax(0,1fr)] grid min-w-0 gap-6 lg:grid-cols-2">
         {visible.map((id, index) => {
           const node = rendered.get(id);
           const full = widgetSpan(id) === 'full';
           if (!editing) {
             return (
-              <div key={id} className={cn('min-w-0', full && 'lg:col-span-2')}>
+              <div
+                key={id}
+                className={cn('min-w-0', full && 'inner-wide:col-span-2 lg:col-span-2')}
+              >
                 {node}
               </div>
             );
@@ -222,7 +225,7 @@ export function DashboardGrid({
               }}
               className={cn(
                 'border-primary/40 bg-background min-w-0 rounded-xl border-2 border-dashed p-2',
-                full && 'lg:col-span-2',
+                full && 'inner-wide:col-span-2 lg:col-span-2',
                 dragging === id && 'opacity-50',
               )}
             >

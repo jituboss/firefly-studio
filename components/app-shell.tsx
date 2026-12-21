@@ -208,6 +208,80 @@ function SidebarNav({
   );
 }
 
+/** What the unfolded rail shows; everything else is one tap away under All. */
+const INNER_RAIL: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items).filter((item) =>
+  [
+    '/dashboard',
+    '/accounts',
+    '/transactions',
+    '/budgets',
+    '/categories',
+    '/bills',
+    '/reports',
+    '/capture',
+  ].includes(item.href),
+);
+
+/**
+ * The navigation on an unfolded phone: always there, where a tablet has a
+ * hamburger. The full sidebar needs 15rem that an inner display cannot spare.
+ */
+function InnerRail({
+  isAdmin,
+  menuOpen,
+  onOpenMenu,
+}: {
+  isAdmin: boolean;
+  menuOpen: boolean;
+  onOpenMenu: () => void;
+}) {
+  const pathname = usePathname();
+  const items = isAdmin ? [...INNER_RAIL, ...ADMIN_SECTION.items] : INNER_RAIL;
+  const itemClass =
+    'focus-visible:ring-ring flex min-h-13 flex-col items-center justify-center gap-1 rounded-lg text-[0.625rem] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none';
+
+  return (
+    <aside
+      data-print="hide"
+      className="bg-sidebar border-sidebar-border inner:flex fixed inset-y-0 left-0 z-30 hidden w-[calc(var(--nav-rail)+var(--inset-left))] [scrollbar-width:none] flex-col overflow-y-auto border-r pt-[var(--inset-top)] pb-[env(safe-area-inset-bottom)] pl-[var(--inset-left)]"
+    >
+      <nav aria-label="Main" data-tour="nav" className="flex flex-col gap-0.5 px-1 py-1.5">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={onOpenMenu}
+          className={cn(itemClass, 'text-muted-foreground hover:bg-sidebar-accent')}
+        >
+          <Menu className="size-5" aria-hidden="true" />
+          All
+        </button>
+        {items.map((item) => {
+          const active = [item.href, ...(item.alsoActive ?? [])].some(
+            (href) => pathname === href || pathname.startsWith(`${href}/`),
+          );
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                itemClass,
+                active
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                  : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+              )}
+            >
+              <item.icon className="size-5 shrink-0" aria-hidden="true" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}
+
 export function AppShell({
   children,
   userName,
@@ -297,13 +371,16 @@ export function AppShell({
         <SidebarNav onNavigate={() => setMobileOpen(false)} version={version} isAdmin={isAdmin} />
       </Sheet>
 
-      <div className="min-w-0 lg:pl-60">
-        <header className="bg-background/80 border-border sticky top-0 z-20 flex h-14 items-center gap-3 border-b px-4 backdrop-blur-sm sm:px-6">
+      <InnerRail isAdmin={isAdmin} menuOpen={mobileOpen} onOpenMenu={() => setMobileOpen(true)} />
+
+      <div className="inner:pl-[var(--nav-rail)] min-w-0 lg:pl-60">
+        <header className="bg-background/80 border-border sticky top-0 z-20 flex h-[var(--header-offset)] items-center gap-3 border-b px-4 pt-[var(--inset-top)] backdrop-blur-sm sm:px-6">
           <Button
             variant="ghost"
             size="icon"
-            // Phones use the bottom bar's More instead; tablets keep the drawer.
-            className="max-sm:hidden lg:hidden"
+            // Phones use the bottom bar's More instead, and an unfolded phone its
+            // icon rail; tablets keep the drawer.
+            className="rail:hidden inner:hidden max-sm:hidden lg:hidden"
             aria-label="Open navigation"
             data-tour="nav-mobile"
             aria-expanded={mobileOpen}
@@ -440,7 +517,7 @@ export function AppShell({
             never under it. */}
         <main
           id="main"
-          className="min-w-0 px-4 py-6 max-sm:pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8"
+          className="rail:pb-[calc(1.5rem+env(safe-area-inset-bottom))] inner:pb-[calc(1.5rem+env(safe-area-inset-bottom))] min-w-0 px-4 py-6 max-sm:pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8"
         >
           {isDemo ? (
             <div

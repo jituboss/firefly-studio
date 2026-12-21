@@ -12,8 +12,14 @@ export function Toaster() {
       theme={theme as 'light' | 'dark' | 'system'}
       className="toaster group"
       position="bottom-right"
-      // Above the phone bottom bar rather than on top of it.
-      mobileOffset={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+      // Above the phone bottom bar rather than on top of it, and beside a
+      // system strip rather than under it.
+      offset={{ right: 'calc(24px + var(--strip-right))' }}
+      mobileOffset={{
+        bottom: 'var(--toast-bottom)',
+        left: 'calc(16px + var(--strip-left))',
+        right: 'calc(16px + var(--strip-right))',
+      }}
       closeButton
       richColors={false}
       toastOptions={{

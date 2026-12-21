@@ -26,7 +26,7 @@ import { Button } from './button';
 
 const SIDES = {
   left: 'inset-y-0 left-0 h-full w-72 max-w-[85vw] border-r',
-  right: 'inset-y-0 right-0 h-full w-96 max-w-[90vw] border-l',
+  right: 'inset-y-0 right-0 h-full w-96 max-w-[min(90vw,100%)] border-l',
   bottom: 'inset-x-0 bottom-0 max-h-[85svh] w-full rounded-t-xl border-t',
 } as const;
 
@@ -111,45 +111,51 @@ export function Sheet({
         onClick={onClose}
         data-slot="sheet-backdrop"
       />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        tabIndex={-1}
-        data-slot="sheet"
-        className={cn(
-          'bg-popover absolute flex flex-col overflow-hidden shadow-2xl outline-none',
-          SIDES[side],
-          panelClassName,
-        )}
-      >
-        <div className="flex shrink-0 items-start justify-between gap-3 p-4">
-          <div className="min-w-0 flex-1">
-            <h2
-              id={titleId}
-              className={cn('text-base font-semibold tracking-tight', !showTitle && 'sr-only')}
-            >
-              {title}
-            </h2>
-            {description ? (
-              <p id={descriptionId} className="text-muted-foreground mt-1 text-sm">
-                {description}
-              </p>
-            ) : null}
-            {header}
+      {/* The panel is placed inside the part of the screen no system strip
+          covers. The same box as the root on every other device. */}
+      <div className="pointer-events-none absolute inset-y-0 right-[var(--strip-right)] left-[var(--strip-left)]">
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          tabIndex={-1}
+          data-slot="sheet"
+          className={cn(
+            'bg-popover pointer-events-auto absolute flex flex-col overflow-hidden shadow-2xl outline-none',
+            SIDES[side],
+            panelClassName,
+          )}
+        >
+          <div className="flex shrink-0 items-start justify-between gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <h2
+                id={titleId}
+                className={cn('text-base font-semibold tracking-tight', !showTitle && 'sr-only')}
+              >
+                {title}
+              </h2>
+              {description ? (
+                <p id={descriptionId} className="text-muted-foreground mt-1 text-sm">
+                  {description}
+                </p>
+              ) : null}
+              {header}
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label={`Close ${title}`}>
+              <X className="size-4" aria-hidden="true" />
+            </Button>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label={`Close ${title}`}>
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        </div>
 
-        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', contentClassName)}>
-          {children}
-        </div>
+          <div
+            className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', contentClassName)}
+          >
+            {children}
+          </div>
 
-        {footer ? <div className="shrink-0 border-t p-4">{footer}</div> : null}
+          {footer ? <div className="shrink-0 border-t p-4">{footer}</div> : null}
+        </div>
       </div>
     </div>
   );

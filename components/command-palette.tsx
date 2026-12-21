@@ -225,7 +225,7 @@ export function CommandPalette({ isAdmin = false }: { isAdmin?: boolean }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[8vh] sm:pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[8vh] pr-[calc(1rem+var(--strip-right))] pb-4 pl-[calc(1rem+var(--strip-left))] sm:pt-[12vh]"
       onClick={() => setOpen(false)}
     >
       {/*

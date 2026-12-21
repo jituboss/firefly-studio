@@ -81,7 +81,7 @@ export default async function IncomeExpenseReportPage({
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="inner-wide:grid-cols-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <ReportStat
           label="Income"
           value={earned}
@@ -237,7 +237,7 @@ export default async function IncomeExpenseReportPage({
         />
       </ReportSection>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="inner-wide:grid-cols-2 grid min-w-0 gap-4 lg:grid-cols-2">
         <ReportSection
           title="Top income sources"
           description="Revenue accounts money arrived from."

@@ -68,6 +68,11 @@ import { signOutAction } from '@/server/auth/actions';
  * and back on scrolling up; it hides while an input has focus, when the
  * on-screen keyboard would otherwise push it into the middle of the form; and
  * it gives way to a selection toolbar — see `useHideMobileNav`.
+ *
+ * On a folded iPhone Duo (`rail:`, see lib/screen.ts) the same bar stands in the
+ * system strip at the side, below the clock. It takes no room from the page
+ * there, so it never hides, and it sits below every overlay (`rail:z-20`): the
+ * bulk bar's confirm dialog lives in a z-30 layer and must cover it.
  */
 
 const HOLD_EVENT = 'fs:mobile-nav-hold';
@@ -267,25 +272,28 @@ export function MobileNav({
         className={cn(
           'bg-background/95 supports-[backdrop-filter]:bg-background/85 fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur sm:hidden',
           'transition-transform duration-200 motion-reduce:transition-none',
-          hidden && 'translate-y-full',
+          hidden && 'rail:translate-y-0 translate-y-full',
+          'rail:top-0 rail:z-20 rail:left-auto rail:block rail:w-[var(--rail-width)] rail:border-t-0 rail:border-l rail:pt-44',
+          'rail-left:right-auto rail-left:left-0 rail-left:border-r rail-left:border-l-0',
         )}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <ul className="grid h-16 grid-cols-5 items-stretch px-1">
+        <ul className="rail:flex rail:h-full rail:flex-col rail:justify-end rail:px-0 rail:pb-2 grid h-16 grid-cols-5 items-stretch px-1">
           {tabs.map((tab) =>
             tab === null ? (
-              <li key="add" className="flex justify-center">
+              <li key="add" className="rail:py-1 flex justify-center">
                 <button
                   type="button"
                   data-tour="nav-add"
                   aria-haspopup="dialog"
                   aria-expanded={menu === 'add'}
                   onClick={() => setMenu((current) => (current === 'add' ? 'none' : 'add'))}
-                  className="group -mt-5 flex flex-col items-center gap-0.5 focus-visible:outline-none"
+                  className="group rail:mt-0 -mt-5 flex flex-col items-center gap-0.5 focus-visible:outline-none"
                 >
                   <span
                     className={cn(
                       'bg-primary text-primary-foreground border-background flex size-14 items-center justify-center rounded-full border-4 shadow-lg transition-transform',
+                      'rail:size-10 rail:border-0 rail:shadow-sm',
                       'group-focus-visible:ring-ring group-focus-visible:ring-2 group-active:scale-95',
                     )}
                   >
@@ -301,7 +309,7 @@ export function MobileNav({
                 </button>
               </li>
             ) : (
-              <li key={tab.href} className="flex">
+              <li key={tab.href} className="rail:max-h-16 rail:flex-1 flex">
                 <NavTab
                   href={tab.href}
                   label={tab.label}
@@ -312,7 +320,7 @@ export function MobileNav({
               </li>
             ),
           )}
-          <li className="flex">
+          <li className="rail:max-h-16 rail:flex-1 flex">
             <button
               type="button"
               data-tour="nav-more"

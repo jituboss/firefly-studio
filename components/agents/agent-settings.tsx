@@ -153,7 +153,7 @@ function Fields({
         {!dirty && saved.notice ? <FormMessage tone="notice">{saved.notice}</FormMessage> : null}
       </div>
       {dirty || saved.error ? (
-        <div className="bg-card/95 sticky bottom-20 z-20 flex flex-wrap items-center gap-3 rounded-2xl border p-3 shadow-lg backdrop-blur md:bottom-4">
+        <div className="bg-card/95 rail:bottom-4 sticky bottom-20 z-20 flex flex-wrap items-center gap-3 rounded-2xl border p-3 shadow-lg backdrop-blur md:bottom-4">
           <p className="text-muted-foreground mr-auto text-sm">Unsaved changes</p>
           {saved.error ? <FormMessage tone="error">{saved.error}</FormMessage> : null}
           <Button type="button" variant="outline" onClick={onDiscard} disabled={saving}>

@@ -184,7 +184,7 @@ export default async function AccountDetailPage({
       {a.type === 'asset' ? <LowBalanceFloor accountId={id} floor={floor} /> : null}
 
       <div
-        className={`grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-4 ${hasCashflow ? 'lg:grid-cols-4' : 'lg:grid-cols-2'}`}
+        className={`grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-4 ${hasCashflow ? 'inner-wide:grid-cols-4 lg:grid-cols-4' : 'inner-wide:grid-cols-2 lg:grid-cols-2'}`}
       >
         <StatTile
           label={

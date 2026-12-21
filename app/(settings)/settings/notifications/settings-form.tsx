@@ -185,7 +185,7 @@ export function NotificationSettingsForm({
       </Card>
 
       {/* Within reach at the end of a long form, clear of the phone's tab bar. */}
-      <div className="bg-background sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 border-t py-3 sm:bottom-0">
+      <div className="bg-background rail:bottom-[var(--mobile-nav-offset)] sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 border-t py-3 sm:bottom-0">
         {state.error ? <FormMessage tone="error">{state.error}</FormMessage> : null}
         {state.notice ? <FormMessage tone="notice">{state.notice}</FormMessage> : null}
         <Save />

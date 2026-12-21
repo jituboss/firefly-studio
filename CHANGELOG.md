@@ -8,6 +8,38 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.0] - 2026-12-21
+
+No database migration and no new settings.
+
+### Added
+
+- **A layout for the iPhone Duo, folded.** Installed to the Home Screen, the app
+  used to draw underneath the clock and battery strip at the side, which covered
+  the notification bell and the header buttons. Everything now stays clear of the
+  strip, and the bottom bar moves into it, below the clock, so a short screen
+  keeps its full height for content. Your two chosen tabs are kept.
+- **A layout for the inner display, unfolded.** An always-visible icon rail in
+  place of the menu button, four summary tiles in a row, and a two-column
+  dashboard in landscape with the gap on the fold. Other foldables of a similar
+  size get it too.
+- Folding or unfolding keeps an open panel and whatever was typed in it.
+- `pnpm check:responsive` covers the Duo's four screens and fails if a control or
+  an amount is under the strip.
+
+### Changed
+
+- On any iPhone held sideways, pages keep clear of the camera area.
+
+### Fixed
+
+- The date-range menu no longer runs off the bottom of a short screen.
+
+### Security
+
+- `semver` 6.3.2 and 7.8.6, which fix a slow-pattern advisory
+  (GHSA-rfgr-cjwv-66j6) in two indirect dependencies.
+
 ## [1.2.4] - 2026-12-15
 
 ### Changed

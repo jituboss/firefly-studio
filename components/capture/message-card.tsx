@@ -273,7 +273,7 @@ export function MessageCard({
 
       {open ? (
         <div className="space-y-5 border-t p-4">
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="inner-wide:grid-cols-2 grid gap-5 lg:grid-cols-2">
             <div className="space-y-4">
               <div>
                 <p className="text-muted-foreground mb-1.5 text-[11px] font-medium tracking-wide uppercase">

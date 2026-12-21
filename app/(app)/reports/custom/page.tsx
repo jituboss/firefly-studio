@@ -115,7 +115,7 @@ export default async function CustomReportPage({
         <BuilderForm config={config} />
       </ReportSection>
 
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="inner-wide:grid-cols-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <ReportStat
           label="Total"
           value={breakdown.total}
@@ -252,7 +252,7 @@ export default async function CustomReportPage({
         />
       </ReportSection>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2" data-print="hide">
+      <div className="inner-wide:grid-cols-2 grid min-w-0 gap-4 lg:grid-cols-2" data-print="hide">
         <ReportSection
           title="Save this report"
           description="Saved reports keep the measure, grouping and chart. The period stays live."

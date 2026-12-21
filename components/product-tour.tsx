@@ -4,6 +4,7 @@ import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { stripInsets } from '@/components/ui/use-strip';
 import { TOUR_STEPS, nextTourState, type TourState } from '@/lib/tour';
 import { tourAction } from '@/server/dashboard-actions';
 
@@ -37,12 +38,13 @@ interface Placement {
 function place(target: HTMLElement | null, cardHeight: number): Placement {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const width = Math.min(CARD_WIDTH, vw - MARGIN * 2);
+  const strip = stripInsets();
+  const width = Math.min(CARD_WIDTH, vw - strip.left - strip.right - MARGIN * 2);
   if (!target) {
     return {
       highlight: null,
       top: Math.max(MARGIN, (vh - cardHeight) / 2),
-      left: (vw - width) / 2,
+      left: strip.left + (vw - strip.left - strip.right - width) / 2,
     };
   }
   const rect = target.getBoundingClientRect();
@@ -57,11 +59,19 @@ function place(target: HTMLElement | null, cardHeight: number): Placement {
       left: rect.right + GAP,
     };
   }
+  // The same, for a tall target at the right: the bar of a folded phone.
+  if (below + cardHeight > vh && above < MARGIN && rect.left - GAP - width >= MARGIN) {
+    return {
+      highlight: rect,
+      top: Math.max(MARGIN, (vh - cardHeight) / 2),
+      left: rect.left - GAP - width,
+    };
+  }
   const top = below + cardHeight <= vh - MARGIN || above < MARGIN ? below : above;
   // Centre on the target, then clamp into the viewport — measured, not an
   // alignment class, for the reason in docs/LEARNING.md §7c.
   const centred = rect.left + rect.width / 2 - width / 2;
-  const left = Math.max(MARGIN, Math.min(centred, vw - width - MARGIN));
+  const left = Math.max(strip.left + MARGIN, Math.min(centred, vw - strip.right - width - MARGIN));
   return { highlight: rect, top: Math.max(MARGIN, top), left };
 }
 
@@ -167,7 +177,7 @@ export function ProductTour({ initialState }: { initialState: TourState | null }
         style={{
           top: placement?.top ?? -9999,
           left: placement?.left ?? 0,
-          width: `min(${CARD_WIDTH}px, calc(100vw - ${MARGIN * 2}px))`,
+          width: `min(${CARD_WIDTH}px, calc(100vw - var(--strip-left) - var(--strip-right) - ${MARGIN * 2}px))`,
         }}
       >
         <div className="flex items-start gap-2">

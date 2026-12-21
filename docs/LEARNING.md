@@ -1066,3 +1066,24 @@ Use this map before assuming a feature still needs to be built.
 - **A check that depends on a repository setting fails every pull request until
   the setting is on.** Make it non-blocking and say so in a comment, so it is
   removed when the setting is.
+
+## 7o. Lessons from 1.3.0 — a foldable iPhone
+
+- **Match the shape, not the device.** Safari does not say "this is a Duo", and
+  its fold APIs (`device-posture`, viewport segments) are behind flags in 27.1.
+  Folded is "one large side inset on a phone-sized screen", read by an inline
+  script (`lib/screen.ts`) that sets `data-rail`; unfolded is a media query. Use
+  the `rail:`, `inner:` and `inner-wide:` variants, not a new breakpoint.
+- **A Safari tab and the installed app differ.** In a tab the page is 382 wide and
+  stops at the system strip. Installed, it is 466 wide and runs under it. A bug
+  seen in one may not exist in the other.
+- **What was not measured on a phone:** the side inset an installed app is told
+  (84 is Safari's strip width; the script assumes it when iOS reports none), and
+  where the clock sits in folded landscape (assumed at the top).
+- **New edge-anchored UI uses the variables in `app/globals.css`:** `--strip-*` for
+  overlays, `--header-offset` for anything sticky under the header,
+  `--mobile-nav-offset` above the bar. A literal `top-14` or `right-3` is wrong on
+  a folded phone.
+- **An "identical" screenshot diff proves nothing on an empty page.** The first
+  comparison passed on a demo account whose token had expired: error cards on
+  both sides. Look at one of the images before believing the number.

@@ -135,7 +135,7 @@ export default async function ReportsOverviewPage({
 
   return (
     <div className="min-w-0 space-y-5">
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <div className="inner-wide:grid-cols-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         <ReportStat
           label="Income"
           value={earned}
@@ -199,7 +199,10 @@ export default async function ReportsOverviewPage({
         />
       </ReportSection>
 
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3" data-print="hide">
+      <div
+        className="inner-wide:grid-cols-3 grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        data-print="hide"
+      >
         {REPORTS.map((report) => (
           <Link key={report.href} href={`${report.href}?${query}`} className="group min-w-0">
             <Card className="hover:border-primary/40 h-full min-w-0 transition-colors">

@@ -47,7 +47,7 @@ export function OverviewPanel({ stats, system }: { stats: AdminStats; system: Sy
           themes. The totals strip on /transactions gets away with one wrapper
           div for exactly this reason; two is one too many.
         */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="inner-wide:grid-cols-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tiles.map((tile) => (
             <Card key={tile.label} className="min-w-0">
               <CardContent className="min-w-0 p-4">

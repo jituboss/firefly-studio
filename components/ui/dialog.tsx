@@ -60,7 +60,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 py-4 pr-[calc(1rem+var(--strip-right))] pl-[calc(1rem+var(--strip-left))]"
       onClick={onClose}
     >
       <div

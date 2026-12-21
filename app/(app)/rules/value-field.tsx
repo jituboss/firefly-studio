@@ -306,7 +306,7 @@ function ExpressionHelp({ onInsert }: { onInsert: (snippet: string) => void }) {
       )}
       label="Fields and functions you can use in an expression"
       align="start"
-      contentClassName="w-[22rem] max-w-[calc(100vw-2rem)]"
+      contentClassName="w-[22rem] max-w-[var(--overlay-max)]"
     >
       <div className="max-h-80 space-y-3 overflow-y-auto pr-1 text-xs">
         <p className="text-muted-foreground">

@@ -30,7 +30,7 @@ export function Playground({
   const outcome = state.outcome;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="inner-wide:grid-cols-2 grid gap-6 lg:grid-cols-2">
       <form action={action} className="bg-card space-y-4 rounded-2xl border p-5">
         <p className="text-muted-foreground text-sm">
           Paste a message and see exactly what Capture would do with it. Nothing is booked, and
