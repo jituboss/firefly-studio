@@ -8,6 +8,26 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.1] - 2026-12-21
+
+Security and dependency updates. No database migration and no new settings.
+
+### Security
+
+- **npm is no longer in the published image.** The app never used it, but it
+  arrived with the Node base image and carried a copy of `tar` with 22
+  high-severity advisories.
+- The bundled Firefly III moves from 6.7.17 to 6.7.21. 6.7.18 fixes a rule engine
+  flaw that could lead to system access, and problems in user registration;
+  6.7.21 fixes a preference filter. **If you run your own Firefly III, upgrade it
+  too:** updating Firefly Studio does not change the version you run.
+- The CodeQL scan moves to v4 of its GitHub Action.
+
+### Changed
+
+- Updated Next.js to 15.5.31, Sentry, Firebase, ioredis, nodemailer, the
+  dropdown menu and other libraries to their latest minor or patch release.
+
 ## [1.3.0] - 2026-12-21
 
 No database migration and no new settings.

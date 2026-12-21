@@ -65,6 +65,12 @@ LABEL org.opencontainers.image.title="Firefly Studio" \
       org.opencontainers.image.created="${BUILD_DATE}" \
       org.opencontainers.image.licenses="MIT"
 
+# Nothing here installs packages: the server, the migrator and the operator
+# tools are all prebuilt and run by plain `node`. npm still arrives with the
+# base image, bundling its own copy of `tar`, whose advisories then count
+# against this image (22 High in December 2026) until Node ships a newer npm.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 RUN addgroup --system --gid 1001 nodejs && \
     adduser  --system --uid 1001 nextjs
 
