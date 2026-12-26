@@ -139,13 +139,13 @@ export default async function YearInReviewPage({
                   <p className="text-muted-foreground text-sm">
                     {keptPositive
                       ? `${rate}% of everything you earned in ${year}`
-                      : `${Math.abs(Number(rate))}% more than you earned`}
+                      : `${toDecimal(rate).abs().toFixed(0)}% more than you earned`}
                   </p>
                 ) : null}
               </div>
               {rate !== null ? (
                 <ProgressBar
-                  value={Math.max(0, Number(rate))}
+                  value={Math.max(0, toDecimal(rate).toNumber())}
                   label={`Share of income kept: ${rate}%`}
                   tone="income"
                   over={!keptPositive}

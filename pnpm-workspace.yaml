@@ -53,6 +53,7 @@ overrides:
   fast-uri@>=3.0.0 <3.1.9: ^3.1.9
   semver@>=6.0.0 <6.3.2: ^6.3.2
   semver@>=7.0.0 <7.8.6: ^7.8.6
+  es-toolkit@<1.53.1: ^1.53.1
 
 # E23-06 — the dependency audit runs at `moderate` in CI, so anything we
 # consciously accept has to be written down here rather than hidden behind a

@@ -20,6 +20,11 @@ migration and no new settings.
   also produced an SVG, which phones cannot save to the gallery or share. The
   card is now a PNG, and a failure shows a message instead of nothing.
 
+### Security
+
+- `es-toolkit` (used by the charts) moves to 1.54.0, which fixes a code-injection
+  advisory in its `template` helper. The project's pinned pnpm moves to 12.31.0.
+
 ### Added
 
 - A **Share** button on the card where the browser can share image files

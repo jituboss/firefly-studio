@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/jituboss/firefly-studio/issues"
   },
-  "packageManager": "pnpm@12.4.2",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=20.11"
   },
