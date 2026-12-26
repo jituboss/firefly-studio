@@ -8,6 +8,16 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.7] - 2026-12-26
+
+Routine library updates. No database migration and no new settings.
+
+### Changed
+
+- Patch updates to the telemetry and table libraries.
+- One version override is written as `<0.25.0` instead of `<=0.24.2`, which
+  GitHub's dependency graph appears not to read.
+
 ## [1.3.6] - 2026-12-26
 
 Routine library updates. No database migration and no new settings.
