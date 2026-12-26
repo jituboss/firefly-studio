@@ -8,6 +8,28 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.2] - 2026-12-26
+
+Year in review: the download card works, and the page says more. No database
+migration and no new settings.
+
+### Fixed
+
+- **"Download a card" did nothing in Firefox and Safari.** The link was not in
+  the page when it was clicked and the file URL was released straight away. It
+  also produced an SVG, which phones cannot save to the gallery or share. The
+  card is now a PNG, and a failure shows a message instead of nothing.
+
+### Added
+
+- A **Share** button on the card where the browser can share image files
+  (phones and tablets).
+- Year in review has a headline "You kept…" card with a savings-rate bar, the
+  average and priciest month, a month-by-month income and spending chart, and a
+  share bar on each of the top categories and payees.
+- The card now has a spending-by-month strip, shown only when "Include
+  amounts" is ticked.
+
 ## [1.3.1] - 2026-12-21
 
 Security and dependency updates. No database migration and no new settings.
