@@ -42,6 +42,15 @@ updates:
       # call fails to connect), so they are tried against the real runtime first.
       - dependency-name: undici
         update-types: ['version-update:semver-major']
+      # @vercel/otel, which sets telemetry up, accepts sdk-logs below 0.300 and
+      # sdk-metrics below 3. CI does not switch telemetry on, so it stays green.
+      - dependency-name: '@opentelemetry/sdk-logs'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@opentelemetry/sdk-metrics'
+        update-types: ['version-update:semver-major']
+      # ESLint 10 fails the lint gate beside Next 15's config (see below).
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
       # Pinned to Next's major, not its own. eslint-config-next 16 was merged
       # against Next 15 and broke `pnpm lint` outright — ESLint died with a
       # circular-structure error before it read a single file. This one moves
