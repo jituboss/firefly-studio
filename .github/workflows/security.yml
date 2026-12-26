@@ -15,6 +15,14 @@ name: Security
 # (docs/SECURITY.md, "Keeping up to date"). This workflow is the safety net and
 # the to-do list; it does not change code.
 on:
+  # So a fix closes its tracking issue when it lands, not the next morning.
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/security.yml
   schedule:
     - cron: '17 5 * * *'
   pull_request:
@@ -68,7 +76,7 @@ jobs:
 
   image:
     name: Published image scan
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

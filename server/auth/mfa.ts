@@ -266,6 +266,9 @@ const CHALLENGE_COOKIE = 'fs_mfa';
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 function signChallenge(payload: string): string {
+  // An HMAC over a user id and an expiry, signing a five-minute cookie. No
+  // password is hashed here.
+  // codeql[js/insufficient-password-hash]
   return createHmac('sha256', getEnv().AUTH_SECRET).update(payload).digest('base64url');
 }
 

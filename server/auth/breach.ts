@@ -40,6 +40,9 @@ export async function checkPasswordBreached(password: string): Promise<BreachRes
   const env = getEnv();
   if (!env.PASSWORD_BREACH_CHECK) return { breached: false, count: 0, skipped: true };
 
+  // SHA-1 is the Pwned Passwords API's own index, not how a password is stored
+  // (that is Argon2id). Only the first five characters of the digest leave here.
+  // codeql[js/insufficient-password-hash]
   const digest = createHash('sha1').update(password, 'utf8').digest('hex').toUpperCase();
   const prefix = digest.slice(0, 5);
   const suffix = digest.slice(5);

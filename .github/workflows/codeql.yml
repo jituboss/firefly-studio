@@ -28,6 +28,21 @@ jobs:
           languages: javascript-typescript
           queries: security-extended
           config-file: ./.github/codeql/codeql-config.yml
+          # Marks results that carry a `// codeql[rule-id]` comment.
+          packs: codeql/javascript-queries:AlertSuppression.ql
       - uses: github/codeql-action/analyze@v4
+        id: analyze
         with:
           category: /language:javascript-typescript
+          output: sarif-results
+
+      # Dismisses the alerts marked above, and reopens one if its comment is
+      # removed. Main only: a dismissal applies to the whole repository. Pinned
+      # to a commit because this step may write security events.
+      - uses: advanced-security/dismiss-alerts@a18f986bdb40edba0dd7a74382c15d4a3d50a1c8 # v2.0.3
+        if: github.ref == 'refs/heads/main'
+        with:
+          sarif-id: ${{ steps.analyze.outputs.sarif-id }}
+          sarif-file: sarif-results/javascript.sarif
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -148,8 +148,8 @@ jobs:
         run: pnpm typecheck
 
       # E23-06 — the dependency gate. `moderate`, not `high`: anything we
-      # consciously accept is written down in pnpm-workspace.yaml's
-      # auditConfig with the reasoning, rather than hidden behind a threshold
+      # consciously accept is written down under audit.ignore in
+      # pnpm-workspace.yaml with the reason, rather than hidden behind a threshold
       # that quietly swallows a whole severity band.
       - name: Dependency audit
         run: pnpm audit --audit-level moderate

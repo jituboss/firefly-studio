@@ -129,7 +129,10 @@ async function main() {
   const breaking = removed.length > 0 || renamed.length > 0;
 
   if (applyChanges) {
+    // Saving Firefly III's published spec to fixed paths is what this script is for.
+    // codeql[js/http-to-file-access]
     await writeFile(SPEC_PATH, nextRaw, 'utf8');
+    // codeql[js/http-to-file-access]
     await writeFile(VERSION_PATH, `${latestVersion}\n`, 'utf8');
     console.log(`\nWrote spec/firefly-iii-v1.yaml (${latestVersion}).`);
     console.log('Next: pnpm spec:codegen && pnpm typecheck');

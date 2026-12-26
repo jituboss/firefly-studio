@@ -8,6 +8,18 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.5] - 2026-12-26
+
+Repository housekeeping. Nothing in the app behaves differently; no database
+migration and no new settings.
+
+### Security
+
+- The four code scanning findings that are not real faults are now dismissed by
+  a comment at each line that says why.
+- Dependabot may again update `uuid`, `glob`, `minimatch` and `esbuild`.
+- The dependency audit also runs when a change to the packages reaches `main`.
+
 ## [1.3.4] - 2026-12-26
 
 Security fixes. No database migration and no new settings. 1.3.3 was tagged but
