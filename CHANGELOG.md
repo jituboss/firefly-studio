@@ -30,7 +30,8 @@ migration and no new settings.
 - A **Share** button on the card where the browser can share image files
   (phones and tablets).
 - Year in review has a headline "You kept…" card with a savings-rate bar, the
-  average and priciest month, a month-by-month income and spending chart, and a
+  average and priciest month, a month-by-month income and spending chart (drawn without a chart library, so
+  the page stays light), and a
   share bar on each of the top categories and payees.
 - The card now has a spending-by-month strip, shown only when "Include
   amounts" is ticked.
