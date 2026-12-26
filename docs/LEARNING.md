@@ -1087,3 +1087,11 @@ Use this map before assuming a feature still needs to be built.
 - **An "identical" screenshot diff proves nothing on an empty page.** The first
   comparison passed on a demo account whose token had expired: error cards on
   both sides. Look at one of the images before believing the number.
+
+## 7p. Lessons from 1.3.2–1.3.3
+
+- **A chart import on a page that had none doubles it.** 1.3.2 added one to
+  year-in-review and failed `pnpm check:bundle` after being tagged. The chart is
+  now drawn without Recharts. Run the bundle check before tagging.
+- **Fetch `main` again right before merging.** Another session fixed and
+  re-tagged 1.3.2 while a second fix for it was being written.

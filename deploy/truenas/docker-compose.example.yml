@@ -206,7 +206,7 @@ services:
   # -------------------------------------------------------------------------
   firefly:
     container_name: firefly_iii
-    image: fireflyiii/core:version-6.7.21
+    image: fireflyiii/core:version-6.7.23
     restart: unless-stopped
     ports:
       - '30808:8080'

@@ -8,6 +8,14 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.3] - 2026-12-26
+
+A newer bundled Firefly III. No database migration and no new settings.
+
+### Changed
+
+- The bundled and TrueNAS example stacks move to Firefly III 6.7.23.
+
 ## [1.3.2] - 2026-12-26
 
 Year in review: the download card works, and the page says more. No database
