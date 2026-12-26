@@ -18,6 +18,8 @@ import { now, toApiDate } from '@/lib/date';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ErrorState } from '@/components/error-state';
+import { ProgressBar } from '@/components/ui/progress-bar';
+import { IncomeExpenseBars } from '@/components/charts/income-expense-bars';
 import { classifyError } from '@/lib/error-taxonomy';
 import { ShareCard } from './share-card';
 
@@ -74,6 +76,14 @@ export default async function YearInReviewPage({
     ? toDecimal(kept).dividedBy(earned).times(100).toFixed(0)
     : null;
 
+  const monthly = Array.from({ length: 12 }, (_, i) => {
+    const key = `${year}-${String(i + 1).padStart(2, '0')}`;
+    const point = months.find((m) => m.date.slice(0, 7) === key);
+    return point ? Math.abs(point.spent) : 0;
+  });
+  const average = months.length ? toDecimal(spent).dividedBy(months.length).toFixed(2) : null;
+  const keptPositive = !toDecimal(kept).isNegative();
+
   const highlights = [
     { label: 'Earned', value: money(earned) },
     { label: 'Spent', value: money(spent) },
@@ -116,38 +126,97 @@ export default async function YearInReviewPage({
         </p>
       ) : (
         <>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {highlights.map((item) => (
-              <li key={item.label}>
-                <Card className="h-full">
-                  <CardContent className="space-y-1 p-4">
-                    <p className="text-muted-foreground text-xs">{item.label}</p>
-                    <p
-                      data-slot="amount"
-                      className="text-base font-semibold break-words sm:text-lg"
-                    >
+          <Card className="from-primary/15 via-primary/5 overflow-hidden bg-gradient-to-br to-transparent">
+            <CardContent className="space-y-4 p-6">
+              <div className="space-y-1">
+                <p className="text-muted-foreground text-sm">
+                  {keptPositive ? `You kept` : `You spent more than you earned by`}
+                </p>
+                <p data-slot="amount" className="text-4xl font-semibold tracking-tight sm:text-5xl">
+                  {money(toDecimal(kept).abs().toFixed(2))}
+                </p>
+                {rate !== null ? (
+                  <p className="text-muted-foreground text-sm">
+                    {keptPositive
+                      ? `${rate}% of everything you earned in ${year}`
+                      : `${Math.abs(Number(rate))}% more than you earned`}
+                  </p>
+                ) : null}
+              </div>
+              {rate !== null ? (
+                <ProgressBar
+                  value={Math.max(0, Number(rate))}
+                  label={`Share of income kept: ${rate}%`}
+                  tone="income"
+                  over={!keptPositive}
+                />
+              ) : null}
+              <dl className="grid grid-cols-2 gap-4 pt-2 sm:grid-cols-4">
+                {[
+                  { label: 'Earned', value: money(earned) },
+                  { label: 'Spent', value: money(spent) },
+                  ...(average ? [{ label: 'Average month', value: money(average) }] : []),
+                  ...(bySpend.length > 1
+                    ? [
+                        {
+                          label: 'Priciest month',
+                          value: monthName(bySpend[bySpend.length - 1]!.date),
+                        },
+                      ]
+                    : []),
+                ].map((item) => (
+                  <div key={item.label} className="min-w-0 space-y-0.5">
+                    <dt className="text-muted-foreground text-xs">{item.label}</dt>
+                    <dd data-slot="amount" className="text-base font-semibold break-words">
                       {item.value}
-                    </p>
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
-          </ul>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
+
+          {months.length > 0 ? (
+            <Card>
+              <CardContent className="space-y-3 p-4">
+                <h2 className="text-sm font-medium">Month by month</h2>
+                <IncomeExpenseBars
+                  data={buildCashFlow(chart, currency, table).points}
+                  currency={currency}
+                  timezone={session.user.timezone}
+                  locale={locale}
+                  height={260}
+                  showCumulative={false}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
             {[
               { title: 'Where it went', rows: topCategories },
               { title: 'Who got the most', rows: topPayees },
             ].map((list) => (
               <Card key={list.title}>
-                <CardContent className="space-y-2 p-4">
+                <CardContent className="space-y-3 p-4">
                   <h2 className="text-sm font-medium">{list.title}</h2>
-                  <ol className="space-y-1">
-                    {list.rows.map((row) => (
-                      <li key={row.name} className="flex justify-between gap-3 text-sm">
-                        <span className="truncate">{row.name}</span>
-                        <span data-slot="amount" className="tabular shrink-0">
-                          {money(row.amount)}
-                        </span>
+                  <ol className="space-y-3">
+                    {list.rows.map((row, index) => (
+                      <li key={row.name} className="space-y-1">
+                        <div className="flex justify-between gap-3 text-sm">
+                          <span className="truncate">
+                            <span className="text-muted-foreground tabular mr-2">{index + 1}</span>
+                            {row.name}
+                          </span>
+                          <span data-slot="amount" className="tabular shrink-0">
+                            {money(row.amount)}
+                          </span>
+                        </div>
+                        <ProgressBar
+                          value={row.percent}
+                          label={`${row.name}: ${Math.round(row.percent)}% of spending`}
+                          size="sm"
+                        />
                       </li>
                     ))}
                   </ol>
@@ -155,7 +224,7 @@ export default async function YearInReviewPage({
               </Card>
             ))}
           </div>
-          <ShareCard year={year} highlights={highlights} />
+          <ShareCard year={year} highlights={highlights} monthly={monthly} />
         </>
       )}
     </div>
