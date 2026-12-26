@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 /**
  * E2-06 — TOTP (RFC 6238) over HOTP (RFC 4226).
@@ -169,9 +169,9 @@ const RECOVERY_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 export function generateRecoveryCodes(count = 10): string[] {
   const codes: string[] = [];
   for (let index = 0; index < count; index += 1) {
-    const bytes = randomBytes(10);
     let code = '';
-    for (const byte of bytes) code += RECOVERY_ALPHABET[byte % RECOVERY_ALPHABET.length];
+    // randomInt, not `byte % 30`, which would favour the first 16 characters.
+    for (let i = 0; i < 10; i += 1) code += RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)];
     codes.push(`${code.slice(0, 5)}-${code.slice(5)}`);
   }
   return codes;

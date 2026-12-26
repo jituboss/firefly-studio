@@ -1,0 +1,4 @@
+# Tests hold deliberately unsafe inputs (catastrophic regex fixtures, a log
+# command read from the environment) and nothing under tests/ ships.
+paths-ignore:
+  - tests

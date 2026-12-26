@@ -54,69 +54,13 @@ overrides:
   semver@>=6.0.0 <6.3.2: ^6.3.2
   semver@>=7.0.0 <7.8.6: ^7.8.6
   es-toolkit@<1.53.1: ^1.53.1
+  # December 2026: these three cross a major their parent declares (drizzle-kit's
+  # esbuild, exceljs's uuid, typescript-estree's minimatch). The tests, lint,
+  # build and `drizzle-kit generate` are the check.
+  esbuild@<=0.24.2: ^0.25.0
+  uuid@<11.1.1: ^11.1.1
+  minimatch@>=7.0.0 <11.0.8: ^11.0.8
 
-# E23-06 — the dependency audit runs at `moderate` in CI, so anything we
-# consciously accept has to be written down here rather than hidden behind a
-# laxer threshold.
-#
-# GHSA-67mh-4wv8-2f99 — esbuild <=0.24.2 lets any website send requests to its
-# DEV SERVER and read the response. It reaches us only through
-# drizzle-kit > @esbuild-kit/esm-loader > @esbuild-kit/core-utils, a chain that
-# is deprecated upstream and that we invoke as a CLI (`drizzle-kit generate`),
-# never as a server. No esbuild dev server is started by anything in this
-# repository, in development or in production, so the vector does not exist
-# here. Revisit when drizzle-kit drops @esbuild-kit.
-#
-# GHSA-w5hq-g745-h8pq — uuid <11.1.1 misses a bounds check in v3/v5/v6 when the
-# caller passes its own output buffer. It reaches us through exceljs (the XLSX
-# import), which asks for uuid ^8 and calls `v4()` with no buffer in exactly one
-# place (conditional-formatting rule ids, on WRITE). The patch is three majors
-# ahead of what exceljs declares, so an override would break the rule above;
-# the vulnerable functions are never called. Revisit when exceljs moves.
-#
-# GHSA-3g3m-2fjr-6pw4 (glob >=9 <=14.0.1: an AbortSignal does not stop a walk)
-# and GHSA-g3hv-75wg-m249 (minimatch >=7 <11.0.1: DoS from an amplifying
-# pattern) both need an attacker to supply the pattern, or a caller relying on
-# cancellation over an attacker-shaped tree. They reach us through eslint and
-# typescript-eslint (lint time) and @sentry/bundler-plugins (build time, globbing
-# our own output for source maps), always with patterns from our own config.
-# Neither package is in the runtime image: the standalone trace leaves them out.
-# The fixes are a major ahead of what those parents declare (glob 13, minimatch
-# 3/5/10), so an override would break the rule above. Both advisories appeared
-# after 0.15.1 (early November 2026). Revisit when Sentry and eslint move.
-#
-# December 2026 batch, all present on main before the 0.15.5 dependency bumps and
-# unchanged by them. Same reasoning as the glob/minimatch entries above: each
-# reaches us through lint-time or build-time tooling, never a runtime path.
-#   GHSA-ghv9-86vm-4v8m (cross-spawn, Windows batch-file command injection) via
-#     eslint. Lint-time only, and it needs a Windows host spawning a .bat with
-#     attacker-shaped arguments. CI and the image are Linux.
-#   GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-c859-jr93-m5j4 (minimatch:
-#     quadratic compile on long wildcards, a pattern cache that retains large
-#     expansions, escape() output mismatch) and GHSA-qxr8-q827-836c (glob: `ignore`
-#     patterns lack braceExpandMax) via @sentry/bundler-plugins and
-#     eslint-config-next. Patterns come from our own config. Not in the standalone
-#     output (checked by listing .next/standalone/node_modules after a build).
-#
-# GHSA-c6wh-w8c3-cv3g (glob <=14.0.5: an absolute `ignore` pattern is bypassed when
-# the root/cwd path contains braces), accepted at the user's direction for 0.17.0.
-# The remaining copy is glob 7.2.3 under exceljs > archiver > archiver-utils (the
-# Sentry copy, glob 14, is lifted by the override above). 7.x has no patched
-# release and the fix is seven majors away, so an override would break the rule
-# above and archiver-utils' callback API. archiver only calls glob from
-# `archiver.glob()`, which exceljs never uses; it writes the XLSX parts it builds
-# itself, so no pattern or root path is ever attacker-shaped. Revisit when exceljs
-# moves off archiver 5.
-# Revisit when Sentry, eslint and vite release against the patched lines.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-c6wh-w8c3-cv3g
-    - GHSA-67mh-4wv8-2f99
-    - GHSA-w5hq-g745-h8pq
-    - GHSA-3g3m-2fjr-6pw4
-    - GHSA-g3hv-75wg-m249
-    - GHSA-ghv9-86vm-4v8m
-    - GHSA-cf2h-pxjq-68xw
-    - GHSA-hqmv-qgp3-jx75
-    - GHSA-c859-jr93-m5j4
-    - GHSA-qxr8-q827-836c
+# E23-06 — the dependency audit runs at `moderate` in CI. An advisory that is
+# consciously accepted goes under `audit.ignore` here, with the reason, rather
+# than behind a laxer threshold. None is accepted at present.

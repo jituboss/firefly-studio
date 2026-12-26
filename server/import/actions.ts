@@ -37,16 +37,15 @@ function refresh(id: string) {
 
 export async function setRowOverrideAction(id: string, line: number, change: RowOverride) {
   const batch = await editable(id);
-  const current = batch.overrides.rows[String(line)] ?? {};
+  const rows = new Map(Object.entries(batch.overrides.rows));
+  const current = rows.get(String(line)) ?? {};
   const next: RowOverride = {
     ...(change.skip !== undefined ? { skip: change.skip } : { skip: current.skip }),
     ...(change.force !== undefined ? { force: change.force } : { force: current.force }),
     ...(change.swap !== undefined ? { swap: change.swap } : { swap: current.swap }),
   };
-  await updateOverrides(batch, {
-    ...batch.overrides,
-    rows: { ...batch.overrides.rows, [String(line)]: next },
-  });
+  rows.set(String(line), next);
+  await updateOverrides(batch, { ...batch.overrides, rows: Object.fromEntries(rows) });
   refresh(id);
 }
 
@@ -57,7 +56,9 @@ export async function setAccountOverrideAction(
 ) {
   const batch = await editable(id);
   const key = normaliseName(name);
-  const next: AccountOverride = { ...batch.overrides.accounts[key] };
+  // A Map, because the name comes from the caller: `__proto__` is just a key.
+  const accounts = new Map(Object.entries(batch.overrides.accounts));
+  const next: AccountOverride = { ...accounts.get(key) };
 
   if (change.kind !== undefined) {
     if (change.kind && !ALL_KINDS.includes(change.kind as AccountKind))
@@ -74,19 +75,18 @@ export async function setAccountOverrideAction(
     }
   }
 
-  const accounts = { ...batch.overrides.accounts };
-  if (Object.keys(next).length > 0) accounts[key] = next;
-  else delete accounts[key];
-  await updateOverrides(batch, { ...batch.overrides, accounts });
+  if (Object.keys(next).length > 0) accounts.set(key, next);
+  else accounts.delete(key);
+  await updateOverrides(batch, { ...batch.overrides, accounts: Object.fromEntries(accounts) });
   refresh(id);
 }
 
 /** Skip every row in one status at once — "skip all errors", typically. */
 export async function skipRowsAction(id: string, lines: number[]) {
   const batch = await editable(id);
-  const rows = { ...batch.overrides.rows };
-  for (const line of lines) rows[String(line)] = { ...rows[String(line)], skip: true };
-  await updateOverrides(batch, { ...batch.overrides, rows });
+  const rows = new Map(Object.entries(batch.overrides.rows));
+  for (const line of lines) rows.set(String(line), { ...rows.get(String(line)), skip: true });
+  await updateOverrides(batch, { ...batch.overrides, rows: Object.fromEntries(rows) });
   refresh(id);
 }
 

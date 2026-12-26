@@ -22,7 +22,7 @@
  * rise is deliberate, `--update` and commit the new numbers: the diff is then
  * part of the review, which is the entire point.
  */
-import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
@@ -44,7 +44,7 @@ function gzipSize(file) {
   const path = join(NEXT_DIR, file);
   let size = 0;
   try {
-    if (statSync(path).isFile()) size = gzipSync(readFileSync(path)).length;
+    size = gzipSync(readFileSync(path)).length;
   } catch {
     // A file in the manifest that is not on disk is not this script's problem
     // to report; the build would have failed first.

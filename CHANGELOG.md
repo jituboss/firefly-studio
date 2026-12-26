@@ -8,6 +8,20 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.3.4] - 2026-12-26
+
+Security fixes. No database migration and no new settings. 1.3.3 was tagged but
+not published, so this release also carries its move to Firefly III 6.7.23.
+
+### Security
+
+- `esbuild`, `uuid` and `minimatch` move to patched versions, and the dependency
+  audit no longer ignores any advisory.
+- Two-factor recovery codes are drawn without a bias towards some characters.
+  Existing codes keep working.
+- Account colours and import overrides treat every id and name as plain data.
+- The service worker ignores messages from another origin.
+
 ## [1.3.3] - 2026-12-26
 
 A newer bundled Firefly III. No database migration and no new settings.

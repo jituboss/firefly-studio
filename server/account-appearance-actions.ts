@@ -16,7 +16,8 @@ async function current() {
 
 export async function setAccountColourAction(accountId: string, colour: string): Promise<void> {
   const { userId, connectionId, appearance } = await current();
-  const colours = { ...appearance.colours, [accountId]: colour };
+  // fromEntries, so an id such as `__proto__` stays an ordinary key.
+  const colours = Object.fromEntries([...Object.entries(appearance.colours), [accountId, colour]]);
   // parseAppearance drops an unknown colour, which is how one is cleared.
   await saveAccountAppearance(userId, connectionId, parseAppearance({ ...appearance, colours }));
   revalidatePath('/accounts', 'layout');

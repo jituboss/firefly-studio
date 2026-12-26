@@ -122,6 +122,7 @@ self.addEventListener('fetch', (event) => {
  * the fetch handler above.
  */
 self.addEventListener('message', (event) => {
+  if (event.origin !== self.location.origin) return;
   if (event.data === 'clear-cache') {
     event.waitUntil(caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n)))));
   }
