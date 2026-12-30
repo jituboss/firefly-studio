@@ -8,6 +8,15 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.4.0] - 2026-12-30
+
+### Fixed
+
+- Accounts page: when some accounts have a colour, the colour dot no longer
+  pushes the name to the right of the detail line or the "Off net worth" badge.
+  The dot now has its own column, so name, badges and details share one left
+  edge.
+
 ## [1.3.7] - 2026-12-26
 
 Routine library updates. No database migration and no new settings.

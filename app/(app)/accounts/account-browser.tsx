@@ -397,18 +397,18 @@ function AccountList({
                   </span>
                 ) : null}
 
+                {anyColour ? (
+                  // Own column (not inline with the name) so the name, badges and the detail
+                  // line below all share one left edge whether or not a row has a colour.
+                  <span
+                    aria-hidden="true"
+                    className="mt-1.5 size-2.5 shrink-0 self-start rounded-full"
+                    style={row.colour ? { backgroundColor: row.colour } : undefined}
+                  />
+                ) : null}
+
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">
-                    {row.colour ? (
-                      <span
-                        aria-hidden="true"
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: row.colour }}
-                      />
-                    ) : anyColour ? (
-                      // Keeps the names on one left edge when only some accounts have a colour.
-                      <span aria-hidden="true" className="size-2.5 shrink-0" />
-                    ) : null}
                     <span className="min-w-0 text-sm font-medium break-words sm:truncate">
                       {row.name}
                     </span>
