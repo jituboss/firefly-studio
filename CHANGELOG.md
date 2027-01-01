@@ -8,6 +8,23 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.4.3] - 2027-01-01
+
+Dependency updates. No database migration and no new settings.
+
+### Changed
+
+- Firefly III image in the compose files: 6.7.23 → 6.7.24.
+- Dev-tooling patch updates (Storybook's Vite plugin, Vite).
+- `nodemailer` 10 → 11 (SMTP mail). Studio's calls are unchanged and were
+  exercised against the new version.
+
+### Not included
+
+- TypeScript 7 and `@opentelemetry/resources` 3 were tested and left out: ESLint
+  does not run under TypeScript 7 yet, and `@vercel/otel` still requires
+  resources below 3.
+
 ## [1.4.2] - 2027-01-01
 
 ### Added
