@@ -46,7 +46,7 @@ overrides:
   dompurify@<3.5.0: ^3.5.0
   cross-spawn@<7.1.1: ^7.1.1
   unzipper@<0.12.4: ^0.12.4
-  glob@>=14.0.0 <14.0.6: ^14.0.6
+  glob@>=14.0.0 <15.0.5: ^15.0.5
   sharp: ^0.35.5
   source-map-js@<1.2.2: ^1.2.2
   vite@>=8.0.0 <8.3.3: ^8.3.5
@@ -59,7 +59,9 @@ overrides:
   # build and `drizzle-kit generate` are the check.
   esbuild@<0.25.0: ^0.25.0
   uuid@<11.1.1: ^11.1.1
-  minimatch@>=7.0.0 <11.0.8: ^11.0.8
+  minimatch@>=7.0.0 <11.0.25: ^11.0.25
+  js-yaml@>=4.0.0 <4.3.3: ^4.3.3
+  '@isaacs/nonrecursive-glob-match@<1.1.11': ^1.1.11
 
 # E23-06 — the dependency audit runs at `moderate` in CI. An advisory that is
 # consciously accepted goes under `audit.ignore` here, with the reason, rather

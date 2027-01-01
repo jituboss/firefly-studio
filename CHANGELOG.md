@@ -20,6 +20,12 @@ Each released version is published to Docker Hub as
   through search, clipped back to the requested dates, so last month and last
   year show again. The Agents API `list` tool uses the same fallback.
 
+### Changed
+
+- Patched `glob`, `minimatch`, `js-yaml` and one helper (transitive, via Sentry and
+  ESLint) to clear four advisories published on 1 January. No code or setting
+  changes.
+
 ## [1.4.0] - 2026-12-30
 
 ### Fixed
