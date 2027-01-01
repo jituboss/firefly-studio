@@ -112,7 +112,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "~1.66.1",
-    "@storybook/react-vite": "^11.1.0",
+    "@storybook/react-vite": "^11.1.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
@@ -139,7 +139,7 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   }
