@@ -8,6 +8,18 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.4.1] - 2027-01-01
+
+### Fixed
+
+- Transactions and the dashboard's recent list no longer show "Nothing recorded"
+  for a period that has transactions. Firefly's dated list endpoint
+  (`/v1/transactions?start=&end=`) was answering an empty page for any range
+  while its search endpoint returned the data (December 2026: 168 transactions
+  by search, none by list). An empty first page for a dated range is now re-read
+  through search, clipped back to the requested dates, so last month and last
+  year show again. The Agents API `list` tool uses the same fallback.
+
 ## [1.4.0] - 2026-12-30
 
 ### Fixed

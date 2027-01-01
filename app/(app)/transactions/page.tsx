@@ -10,6 +10,7 @@ import {
   getBudget,
   getCategory,
   getExchangeRates,
+  searchTransactionsInRange,
 } from '@/server/firefly/queries';
 import { previousDay, resolveRangeFromParams } from '@/lib/date-range';
 import { now, toApiDate } from '@/lib/date';
@@ -259,7 +260,21 @@ export default async function TransactionsPage({
             : `/v1/transactions?${query.toString()}`;
 
   const [result, assetAccounts, pinnedAccountInfo, scopeName, ratesResult] = await Promise.all([
-    fireflyGetSafe<Paged<Transaction>>(basePath, { data: [], meta: {} }),
+    fireflyGetSafe<Paged<Transaction>>(basePath, { data: [], meta: {} }).then(async (first) => {
+      // The plain dated list has answered an empty page for a range that holds
+      // transactions (see searchTransactionsInRange), so an empty first page is
+      // re-read through search before the page says "nothing recorded".
+      const plain = !search && !accountId && !categoryId && !budgetId && !tag;
+      if (!plain || first.data.length > 0 || page !== 1) return first;
+      const searched = await searchTransactionsInRange({
+        start: range.start,
+        end: range.end,
+        type: type === 'all' ? undefined : type,
+        page,
+        limit: 50,
+      }).catch(() => null);
+      return searched && searched.data.length > 0 ? searched : first;
+    }),
     // For the add panel: it opens with an account already chosen, so the
     // common case needs no lookup.
     getAccountsSafe({ type: 'asset' }),

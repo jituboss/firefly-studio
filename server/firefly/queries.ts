@@ -1,4 +1,5 @@
 import 'server-only';
+import { addDaysYmd, fromIso, toIso } from '@/lib/ingest/dates';
 import { fireflyGet, fireflyGetSafe } from './api';
 import type {
   Resource,
@@ -235,8 +236,57 @@ export interface TransactionQuery {
   limit?: number;
 }
 
-export const getTransactions = (params: TransactionQuery = {}) =>
-  fireflyGet<Paged<Transaction>>(`/v1/transactions${qs({ ...params, limit: params.limit ?? 50 })}`);
+/**
+ * The same rows as the plain list, read through Firefly's search endpoint.
+ *
+ * Firefly's `/v1/transactions?start=&end=` has been seen to answer 200 with an
+ * empty page for a range that holds hundreds of transactions (December 2026:
+ * 168 by search, none by list — even for 2020..2027), while search returned
+ * them. An empty page is indistinguishable from "no transactions", so the
+ * ledger looked wiped. Search takes its dates as operators and treats them as
+ * exclusive, so the range is widened by a day each side and clipped back here.
+ */
+export async function searchTransactionsInRange(
+  params: TransactionQuery & { start: string; end: string },
+): Promise<Paged<Transaction>> {
+  const from = fromIso(params.start);
+  const to = fromIso(params.end);
+  if (!from || !to) return { data: [], meta: {} };
+
+  const query = [
+    params.type ? `type:${params.type}` : '',
+    `date_after:${toIso(addDaysYmd(from, -1))}`,
+    `date_before:${toIso(addDaysYmd(to, 1))}`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const result = await fireflyGet<Paged<Transaction>>(
+    `/v1/search/transactions${qs({ query, page: params.page ?? 1, limit: params.limit ?? 50 })}`,
+  );
+  const inRange = (group: Transaction) =>
+    group.attributes.transactions.some((split) => {
+      const day = split.date.slice(0, 10);
+      return day >= params.start && day <= params.end;
+    });
+  return { ...result, data: result.data.filter(inRange) };
+}
+
+export const getTransactions = async (params: TransactionQuery = {}) => {
+  const page = await fireflyGet<Paged<Transaction>>(
+    `/v1/transactions${qs({ ...params, limit: params.limit ?? 50 })}`,
+  );
+  // An empty first page for a dated range is not trusted: see searchTransactionsInRange.
+  if (page.data.length === 0 && (params.page ?? 1) === 1 && params.start && params.end) {
+    const searched = await searchTransactionsInRange({
+      ...params,
+      start: params.start,
+      end: params.end,
+    }).catch(() => null);
+    if (searched && searched.data.length > 0) return searched;
+  }
+  return page;
+};
 
 export const getTransaction = (id: string) =>
   fireflyGet<{ data: Transaction }>(`/v1/transactions/${id}`);
