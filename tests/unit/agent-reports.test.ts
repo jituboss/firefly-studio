@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { summariseAccounts } from '@/lib/agent/accounts-report';
 import { ALERT_DEFAULTS, buildAlerts, nextDueDate, type AlertInput } from '@/lib/agent/alerts';
 import {
@@ -20,6 +20,14 @@ import { type Decimal, formatMoney, toDecimal } from '@/lib/money';
 import type { Account } from '@/server/firefly/types';
 
 const today: Ymd = { y: 2026, m: 12, d: 9 }; // a Wednesday
+
+// The page presets (this-month…) read the wall clock; pin it to `today` so the suite does not
+// change its answer when the calendar turns over.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T12:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 describe('ranges', () => {
   const r = (range: string) => resolveAgentRange({ range }, today, 'UTC');
