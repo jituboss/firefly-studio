@@ -8,6 +8,17 @@ Notable changes to Firefly Studio. Format follows
 Each released version is published to Docker Hub as
 [`jituboss/firefly-studio`](https://hub.docker.com/r/jituboss/firefly-studio).
 
+## [1.4.2] - 2027-01-01
+
+### Added
+
+- Bulk edit on Transactions can now set the **payee**. Pick "Payee" in the field
+  list, choose or type an account, and confirm. Withdrawals get the new
+  destination and deposits the new source; transfers and reconciliations are
+  skipped and counted, because renaming their other side would move money
+  between your own accounts. Like category changes, a corrected payee teaches
+  Capture a payee rule.
+
 ## [1.4.1] - 2027-01-01
 
 ### Fixed

@@ -6,6 +6,7 @@ import { fireflyWrite, FireflyRequestError } from './api';
 import { requireSession } from '@/server/auth/session';
 import { learnFromCorrection, reviewTags, tracked } from '@/server/transaction-history';
 import { withoutTags } from '@/lib/hygiene';
+import { payeePatchFor } from '@/lib/bulk-payee';
 import { getTransaction } from './queries';
 import type { Transaction } from './types';
 import type { Snapshot } from '@/lib/history/snapshot';
@@ -460,6 +461,10 @@ export async function bulkUpdateTransactionsAction(
       payload.tags = tags;
       break;
     }
+    case 'payee':
+      // Unlike a category there is nothing to "clear": every transaction has another side.
+      if (!value) return { error: 'Pick a payee.' };
+      break;
     default:
       return { error: 'Unknown field.' };
   }
@@ -485,13 +490,22 @@ export async function bulkUpdateTransactionsAction(
     ids.map(async (id) => {
       const group = (await getTransaction(id)).data;
       const splits = group.attributes.transactions;
+      // Payee lands on a different field per direction; a transaction with nothing to set is
+      // skipped, not sent (a PUT with no change would still be counted as "updated").
+      const patches = splits.map((split) =>
+        field === 'payee' ? payeePatchFor(split, value) : null,
+      );
+      if (field === 'payee' && patches.every((patch) => patch?.kind === 'skip')) {
+        return { skipped: patches[0]?.kind === 'skip' ? patches[0].reason : 'transfer' } as const;
+      }
       return tracked({ userId: session.user.id, groupId: id, action: 'edited' }, () =>
         fireflyWrite(`/v1/transactions/${id}`, 'PUT', {
           ...(splits.length > 1
             ? { group_title: group.attributes.group_title ?? 'Split transaction' }
             : {}),
-          transactions: splits.map((split) => ({
+          transactions: splits.map((split, index) => ({
             transaction_journal_id: split.transaction_journal_id,
+            ...(patches[index]?.kind === 'set' ? patches[index].patch : {}),
             // Setting a category or budget is a review; typed tags are taken as typed.
             ...(field !== 'tags' && split.tags?.some((t) => flags.has(t))
               ? { tags: withoutTags(split.tags, flags) }
@@ -502,10 +516,14 @@ export async function bulkUpdateTransactionsAction(
       );
     }),
   );
+  // Transactions the payee edit had nothing to change on (transfers and the like).
+  const skipped = results.filter(
+    (result) => result.status === 'fulfilled' && 'skipped' in result.value,
+  );
   // One at a time, so the same payee corrected twice adds one rule.
   let learnedCount = 0;
   for (const [index, done] of results.entries()) {
-    if (done.status !== 'fulfilled') continue;
+    if (done.status !== 'fulfilled' || 'skipped' in done.value) continue;
     const { before, after } = done.value;
     if (await learnFromCorrection(session.user.id, ids[index]!, before, after)) {
       learnedCount += 1;
@@ -513,6 +531,10 @@ export async function bulkUpdateTransactionsAction(
   }
 
   const failed = results.filter((result) => result.status === 'rejected');
+  const changed = results.length - failed.length - skipped.length;
+  const skippedNote = skipped.length
+    ? ` ${skipped.length} skipped: transfers have no payee to change.`
+    : '';
 
   revalidatePath('/transactions');
   revalidatePath('/dashboard');
@@ -530,13 +552,13 @@ export async function bulkUpdateTransactionsAction(
   if (failed.length > 0) {
     return {
       ok: true,
-      notice: `Updated ${results.length - failed.length} of ${results.length}. ${failed.length} failed.`,
+      notice: `Updated ${changed} of ${results.length}. ${failed.length} failed.${skippedNote}`,
     };
   }
 
   return {
     ok: true,
-    notice: `Updated ${results.length}.${
+    notice: `Updated ${changed}.${skippedNote}${
       learnedCount
         ? ` Studio learned ${learnedCount} payee rule${learnedCount === 1 ? '' : 's'} (Capture → Rules).`
         : ''

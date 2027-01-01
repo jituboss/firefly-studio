@@ -36,13 +36,14 @@ const FIELDS = [
   { value: 'category', label: 'Category' },
   { value: 'budget', label: 'Budget' },
   { value: 'tags', label: 'Tags' },
+  { value: 'payee', label: 'Payee' },
 ] as const;
 
-function ApplyButton({ count }: { count: number }) {
+function ApplyButton({ count, confirm }: { count: number; confirm: string | null }) {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" size="sm" disabled={pending || count === 0}>
-      {pending ? 'Applying…' : `Apply to ${count}`}
+      {pending ? 'Applying…' : confirm ? `Confirm: ${confirm} on ${count}` : `Apply to ${count}`}
     </Button>
   );
 }
@@ -74,6 +75,8 @@ export function TransactionGrid({
   /** The editor is opt-in: the bar has to fit one line on a phone. */
   const [editing, setEditing] = React.useState(false);
   const [value, setValue] = React.useState('');
+  /** Payee rewrites a name on every row, so it asks once before sending. */
+  const [armed, setArmed] = React.useState(false);
 
   const [update, updateAction] = useActionState<BulkTransactionState, FormData>(
     bulkUpdateTransactionsAction,
@@ -90,6 +93,7 @@ export function TransactionGrid({
     if (update.ok || removed.ok) {
       setSelected(new Set());
       setValue('');
+      setArmed(false);
       setEditing(false);
     }
     // `setSelected` comes from the provider's `useState` and is stable; it is
@@ -278,6 +282,7 @@ export function TransactionGrid({
                     value={field}
                     onChange={(event) => {
                       setField(event.target.value);
+                      setArmed(false);
                       setValue('');
                     }}
                     containerClassName="shrink-0 sm:w-32"
@@ -300,19 +305,56 @@ export function TransactionGrid({
                     ) : (
                       <Combobox
                         id="bulk-value"
-                        endpoint={field === 'budget' ? 'budgets' : 'categories'}
+                        endpoint={
+                          field === 'budget'
+                            ? 'budgets'
+                            : field === 'payee'
+                              ? 'accounts'
+                              : 'categories'
+                        }
+                        extraQuery={
+                          field === 'payee'
+                            ? { types: 'Expense account,Revenue account' }
+                            : undefined
+                        }
                         value={value}
-                        onChange={setValue}
-                        placeholder={field === 'budget' ? 'Pick a budget…' : 'Pick a category…'}
+                        onChange={(next) => {
+                          setValue(next);
+                          setArmed(false);
+                        }}
+                        placeholder={
+                          field === 'budget'
+                            ? 'Pick a budget…'
+                            : field === 'payee'
+                              ? 'Pick or type a payee…'
+                              : 'Pick a category…'
+                        }
                         allowFreeText
                       />
                     )}
                   </div>
 
-                  <ApplyButton count={count} />
+                  {field === 'payee' && !armed ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={count === 0 || !value.trim()}
+                      onClick={() => setArmed(true)}
+                    >
+                      Apply to {count}
+                    </Button>
+                  ) : (
+                    <ApplyButton count={count} confirm={field === 'payee' ? value : null} />
+                  )}
                 </div>
 
-                {field !== 'tags' ? (
+                {field === 'payee' ? (
+                  <p className="text-muted-foreground text-xs">
+                    {armed
+                      ? `Set the payee to “${value}” on ${count}? Withdrawals change their destination, deposits their source; transfers are skipped.`
+                      : 'Withdrawals change their destination, deposits their source. Transfers are skipped.'}
+                  </p>
+                ) : field !== 'tags' ? (
                   <p className="text-muted-foreground text-xs">
                     Leave it empty to clear the {field} on all {count}.
                   </p>
